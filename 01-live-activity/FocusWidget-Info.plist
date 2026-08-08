@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 🔴 widget extension 必须有这个**嵌套字典**。
+	     只在构建设置里写 INFOPLIST_KEY_NSExtensionPointIdentifier 是不够的：
+	     它生成的是个顶层的键，装机时 installd 直接拒绝：
+	     "does not define an NSExtension dictionary in its Info.plist" -->
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.widgetkit-extension</string>
+	</dict>
+</dict>
+</plist>
