@@ -8,9 +8,7 @@ struct FocusLiveActivity: Widget {
         ActivityConfiguration(for: FocusAttributes.self) { context in
             // ── 锁屏 / 通知中心那张卡 ──
             HStack(spacing: 14) {
-                Image(systemName: "timer")
-                    .font(.title2)
-                    .foregroundStyle(.tint)
+                icon(28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(context.attributes.title)
                         .font(.headline)
@@ -27,7 +25,7 @@ struct FocusLiveActivity: Widget {
             DynamicIsland {
                 // ── 长按展开的样子 ──
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: "timer").foregroundStyle(.tint)
+                    icon(22)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     countdown(context)
@@ -41,7 +39,7 @@ struct FocusLiveActivity: Widget {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } compactLeading: {
-                Image(systemName: "timer").foregroundStyle(.tint)
+                icon(18)
             } compactTrailing: {
                 // 🔴 **紧凑态的宽度是有硬上限的**（大约四五个字符）。
                 // 塞不下的话系统会直接把它砍掉或者不显示 ——
@@ -50,7 +48,7 @@ struct FocusLiveActivity: Widget {
                     .monospacedDigit()
                     .frame(maxWidth: 52)
             } minimal: {
-                Image(systemName: "timer").foregroundStyle(.tint)
+                icon(18)
             }
             .keylineTint(.orange)
         }
@@ -88,6 +86,57 @@ struct FocusLiveActivity: Widget {
         } else {
             Text(timerInterval: context.attributes.startedAt...context.state.endsAt,
                  countsDown: true)
+        }
+    }
+
+    // MARK: - 换成你自己的图
+
+    /// 灵动岛和锁屏卡上那个图标。**四个形态共用这一个**。
+    ///
+    /// ## 想放自己的角色？
+    ///
+    /// 往 **widget target** 的 Assets 里丢一张叫 `IslandIcon` 的图就行，
+    /// 代码一个字都不用改 —— 放了就用你的，没放就退回系统的 `timer` 图标。
+    ///
+    /// ### 🔴 坑一：图要放进 **widget** 的 bundle，不是 app 的
+    ///
+    /// `UIImage(named:)` 在 widget extension 里找的是**extension 自己的 bundle**。
+    /// 你把图拖进 Xcode 时如果只勾了 app target，widget 完全看不见它 ——
+    /// **不报错、不警告、不崩**，就是不显示。
+    /// （拖文件进来时右边 File Inspector 的 Target Membership 要勾 widget 那个。）
+    ///
+    /// 这里之所以写成 `UIImage(named:)` + `if let` 而不是直接 `Image("IslandIcon")`：
+    /// 后者找不到图的时候会画一个空白占位，你根本不知道是没找到还是画错了。
+    /// **判一次空，就能把"没找到"变成一个看得见的行为**（退回系统图标）。
+    ///
+    /// ### 🔴 坑二：像素画会被系统抹平
+    ///
+    /// 默认的图像插值会把像素画糊成一团 —— 锯齿边全没了，变成模糊的一坨。
+    /// `.interpolation(.none).antialiased(false)` 这两个是像素风的命根子。
+    /// （画风不是像素的话，这两行去掉更好看。）
+    ///
+    /// ### 想让它动起来？
+    ///
+    /// 短答案：**在 Live Activity 里你没法自己播动画** ——
+    /// `TimelineView`、`repeatForever`、`Timer` 一个都不会跑，
+    /// 你的代码根本不在那个进程里。
+    ///
+    /// 长答案在 STEPS.md 的「让角色动起来」那一节：
+    /// 系统唯一会持续刷新的东西是**计时文本**，所以把动画帧做成字体字形，
+    /// 让系统一边报时一边替你换帧。上限 1 fps、而且只能单色。
+    @ViewBuilder
+    private func icon(_ size: CGFloat) -> some View {
+        if let img = UIImage(named: "IslandIcon") {
+            Image(uiImage: img)
+                .resizable()
+                .interpolation(.none)      // 像素画别被抹平
+                .antialiased(false)
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: "timer")
+                .font(.system(size: size * 0.85))
+                .foregroundStyle(.tint)
         }
     }
 

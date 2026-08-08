@@ -330,3 +330,110 @@ error: Provisioning profile ... doesn't include the com.apple.security.applicati
 > 通用教训：**示例代码里的唯一标识符，宁可给一个明显跑不通的占位，
 > 也别给一个"看起来能用"的。** 后者会让人以为照抄就行，
 > 然后在一个跟真实原因毫无关系的报错里困半天。
+
+---
+
+## 换成你自己的角色
+
+倒计时只是个壳。大部分人真正想要的是**自己的图标待在灵动岛上**。
+
+### 静态的：丢一张图就行
+
+往 **widget target** 的 Assets 里加一张叫 `IslandIcon` 的图，
+代码一个字都不用改 —— 放了就用你的，没放就退回系统的 `timer` 图标
+（`FocusLiveActivity.swift` 里的 `icon(_:)`）。
+
+两个坑：
+
+### 12. 🔴 图要放进 widget 的 bundle，不是 app 的
+
+`UIImage(named:)` 在 widget extension 里找的是 **extension 自己的 bundle**。
+把图拖进 Xcode 的时候如果只勾了 app target，widget 完全看不见它 ——
+**不报错、不警告、不崩，就是不显示。**
+
+跟坑 3（App Group 填错）和坑 5（共享文件漏勾 target）是同一族：
+**Xcode 里"这个文件属于谁"这件事，错了从来不会有声音。**
+
+所以 `icon(_:)` 写成 `UIImage(named:)` + `if let`，而不是直接 `Image("IslandIcon")`：
+后者找不到图时画一个空白占位，你分不清是没找到还是画错了。
+**判一次空，就把"没找到"变成了一个看得见的行为。**
+
+### 13. 像素画会被系统抹平
+
+默认插值会把像素画糊成一团，锯齿边全没了。
+
+```swift
+Image(uiImage: img)
+    .resizable()
+    .interpolation(.none)      // ← 这两行是像素风的命根子
+    .antialiased(false)
+    .scaledToFit()
+```
+
+（画风不是像素的话，这两行去掉更好看。）
+
+---
+
+## 让角色动起来（进阶）
+
+> ⚠️ **这一节是路线图，不是可直接跑的代码。**
+> 方法本身在另一个真机项目上验证过，但**这个示例工程里没有附字体文件** ——
+> 做一套十帧的字体要用字体编辑工具，不在这篇的范围里。
+> 下面写的是**怎么做**和**已知的四堵墙**，不是"照抄就能跑"。
+
+### 为什么不能直接写动画
+
+**在 Live Activity 里你没法自己播动画。**
+`TimelineView`、`withAnimation(.repeatForever)`、`Timer`、`onReceive` ——
+一个都不会跑。你的代码不在那个进程里，系统只是拿着你给的数据画一张静态的图。
+
+所以"会动的角色"看起来根本不可能。
+
+### 唯一的缝：系统会一直刷新计时文本
+
+系统不会替你跑代码，**但它会一直重画 `Text(date, style: .timer)`** ——
+那是它自己的事，跟你无关。
+
+于是有了这条路：
+
+1. 把动画的**十帧画成一个字体的 `0`–`9` 十个字形**（一帧一个数字）
+2. 在灵动岛里放一个计时文本，字体设成它
+3. **只裁出秒的个位数那一格**（右对齐 + `.clipped()`）
+4. 系统每秒把数字从 `3` 换成 `4` —— 你看到的就是角色换了个姿势
+
+**系统在替你播动画，而它以为自己只是在报时。**
+
+```swift
+Text(timerStart, style: .timer)
+    .font(.custom(fontName, size: height))
+    .environment(\.locale, Locale(identifier: "en_US_POSIX"))
+    .fixedSize()
+    .frame(width: height * 0.78, height: height, alignment: .trailing)
+    .clipped()
+```
+
+### 四堵墙（都是真撞过的）
+
+**14. 上限就是 1 fps。** 系统计时文本只到秒。22ms 那种流畅动画不可能，
+别去承诺做不到的事。
+
+**15. 只能单色。** 彩色字体（COLR）那条路试过，**失败了**。
+所以是单色轮廓字形 + `foregroundStyle` 统一上色 ——
+你的角色在灵动岛上其实是**一个颜色**的。
+
+**16. widget extension 不会稳定注册 `UIAppFonts`。**
+得自己塞进渲染进程，否则字体在真机上时有时无：
+
+```swift
+CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+```
+
+**17. 用 `Text(date, style: .timer)`，别用 `Text(timerInterval:)`。**
+后者在某些系统版本上**会把自定义字形丢掉** —— 退回系统数字，
+你的角色直接变回一串数字。
+
+### 还要留一层保底
+
+字体没注册上、姿态名字对不上、帧数算错 —— 这些都会让画面变成空白或者卡在第一帧。
+**永远在 `ZStack` 底下垫一张静态图**：动画那层没起来，角色至少还在，
+而不是灵动岛上开个天窗。
