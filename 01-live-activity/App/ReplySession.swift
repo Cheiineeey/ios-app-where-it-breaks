@@ -75,7 +75,8 @@ final class ReplySession: ObservableObject {
             phase: .thinking, preview: "", updatedAt: Date(), note: nil)
         activity = try? Activity.request(
             attributes: ReplyAttributes(title: who, startedAt: Date()),
-            // `staleDate` = "过了这个点，卡上这些字就别当真了"，系统会画灰。
+            // `staleDate` = "过了这个点，卡上这些字就别当真了"：
+            // 到点后状态变成 `.stale`（**是状态，不是保证画成灰**）。
             // 它**不会**替你结束这个 activity —— 别拿它当超时用。
             content: .init(state: state, staleDate: Date().addingTimeInterval(120)),
             pushType: nil)

@@ -38,6 +38,7 @@ final class PetCompanion: ObservableObject {
             activity = live
             settled = true
             mood = live.content.state.mood
+            watchState(live)
             return
         }
 
@@ -52,11 +53,39 @@ final class PetCompanion: ObservableObject {
                 content: .init(state: state, staleDate: nil),
                 pushType: nil)
             settled = true
+            if let activity { watchState(activity) }
         } catch {
             trouble = "挂不上去：\(error.localizedDescription)"
             settled = false
         }
     }
+
+    /// 🔴 **ActivityKit 是有状态事件的 —— `activityStateUpdates`。**
+    ///
+    /// 这里原来的注释写着"没有回调、没有通知、没有任何事件"，**那是错的**。
+    /// 用户把卡片划掉、系统到点结束它，只要 app 这会儿还在跑，
+    /// 这个异步序列就会吐出 `.ended` / `.dismissed`。
+    ///
+    /// 但它**不能**替代 `recheck()`：app 被挂起或终止的那段时间里，
+    /// 没有任何代码在跑，事件自然也接不到。
+    /// 所以两个都要：**能听见的时候听事件，听不见的时候回前台自己核对。**
+    private func watchState(_ activity: Activity<PetAttributes>) {
+        stateWatch?.cancel()
+        stateWatch = Task { [weak self] in
+            for await state in activity.activityStateUpdates {
+                guard let self else { return }
+                if state == .ended || state == .dismissed {
+                    await MainActor.run {
+                        self.activity = nil
+                        self.settled = false
+                    }
+                    return
+                }
+            }
+        }
+    }
+
+    private var stateWatch: Task<Void, Never>?
 
     // MARK: - 换句话
 
@@ -89,10 +118,15 @@ final class PetCompanion: ObservableObject {
     ///
     /// 实时活动会因为三件跟你无关的事消失：
     /// 系统到点把它结束了、用户在锁屏上划掉了、手机重启了。
-    /// **这三件事都不会通知你的 app。**
     ///
-    /// 所以"常驻"不是挂一次就完了，是**每次有机会就确认一遍**。
-    /// 这个方法就是那个机会 —— 接到 `scenePhase == .active` 上。
+    /// ⚠️ 这里原来写的是"这三件事都不会通知你的 app" —— **那句话是错的**，
+    /// `activityStateUpdates` 会给你 `.ended` / `.dismissed`（见 `watchState`）。
+    /// **但前提是那会儿你的进程还在跑。**
+    /// app 被挂起、被划掉、手机重启之后，没有任何代码在执行，事件也就接不到；
+    /// 等你再打开 app，那些事件早就过去了。
+    ///
+    /// 所以"常驻"要两条腿：**在场时听事件，回来时核对事实。**
+    /// 这个方法是后一条 —— 接到 `scenePhase == .active` 上。
     ///
     /// 注意它和 `settled` 的关系：`settled` 是**我以为**它在，
     /// `Activity.activities` 是**它真的在**。
@@ -109,6 +143,7 @@ final class PetCompanion: ObservableObject {
             activity = live
             settled = true
             mood = live.content.state.mood
+            watchState(live)
         }
     }
 }

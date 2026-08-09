@@ -88,15 +88,33 @@ group.com.yourname.focustimer
 
 📄 从这个仓库拷过去，**注意 Target Membership**（右边 File Inspector 那一栏）：
 
+> 🔴 **整张表都要拷，一个都不能少。**
+> `FocusTimerApp.swift` 里三个 tab 互相引用，少拷一个就是
+> 「Cannot find 'PetView' in scope」——
+> 而那个报错指着 app 入口，你会以为是入口写错了。
+
 | 文件 | FocusTimer | FocusWidgetExtension |
 |---|:---:|:---:|
+| **共用的（两个都要勾）** | | |
 | `Shared/FocusAttributes.swift` | ✅ | ✅ |
+| `Shared/PetAttributes.swift` | ✅ | ✅ |
+| `Shared/ReplyAttributes.swift` | ✅ | ✅ |
+| **app 那边** | | |
 | `App/FocusTimerApp.swift` | ✅ | |
-| `App/ContentView.swift` | ✅ | |
-| `App/FocusSession.swift` | ✅ | |
+| `App/PetView.swift` / `App/PetCompanion.swift` | ✅ | |
+| `App/ContentView.swift` / `App/FocusSession.swift` | ✅ | |
+| `App/ReplyView.swift` / `App/ReplySession.swift` | ✅ | |
+| **widget 那边** | | |
 | `Widget/FocusWidgetBundle.swift` | | ✅ |
+| `Widget/PetLiveActivity.swift` | | ✅ |
+| `Widget/PetLockWidget.swift` / `Widget/PetHomeWidget.swift` | | ✅ |
 | `Widget/FocusLiveActivity.swift` | | ✅ |
+| `Widget/ReplyLiveActivity.swift` | | ✅ |
 | `Widget/FocusTodayWidget.swift` | | ✅ |
+
+> **只想要桌宠、不想要那两个 demo？** 那就只拷 `Pet*` 和 `FocusAttributes`
+>（`FocusShared` 那些常量在里面），然后把 `FocusTimerApp.swift` 里
+> `TabView` 中间那两个 tab 删掉，`FocusWidgetBundle` 里对应两行也删掉。
 
 ⌨️ **删掉 Xcode 生成的那几个模板文件**（`FocusWidget.swift`、
 `FocusWidgetBundle.swift`、`FocusWidgetLiveActivity.swift` 之类）。
@@ -611,7 +629,11 @@ private func scheduleExpiry(at date: Date) {
 
 ### 28. `staleDate` 别给余量
 
-顺带一条：`staleDate` 的意思是"过了这个点，卡上这些数就别当真了"，系统会画灰。
+顺带一条：`staleDate` 的意思是"过了这个点，卡上这些数就别当真了" ——
+到点之后 ActivityKit 把这个活动的状态标成 `.stale`。
+
+⚠️ **它保证的是状态，不是"一定会画成灰"这个视觉效果。**
+具体怎么呈现随系统版本和显示位置变，别把界面逻辑压在这上面。
 
 倒计时归零之后那个 `0:00` **恰恰就是不该再被当真的东西** ——
 它既可能是"刚刚结束"，也可能是"两小时前就结束了，只是没人来收"。
@@ -638,9 +660,23 @@ private func scheduleExpiry(at date: Date) {
 - 用户在锁屏上把它划掉了
 - 手机重启了
 
-**这三件事都不会通知你的 app。** 没有回调、没有通知、没有任何事件。
+⚠️ **这里原来写的是"这三件事都不会通知你的 app、没有任何事件"——那句话是错的。**
+ActivityKit 提供 `activityStateUpdates` 异步序列，会吐出 `.ended` / `.dismissed` / `.stale`。
 
-所以"常驻"不是一个可以挂一次就完事的东西，它是一个**反复确认**的过程：
+**但它有个前提：那会儿你的进程还得在跑。**
+app 被挂起、被划掉、手机重启之后没有任何代码在执行，事件自然接不到；
+等你再打开 app，那些事件早就过去了。
+
+所以"常驻"要两条腿：**在场时听事件，回来时核对事实。**
+
+```swift
+// 腿一：在场的时候听着
+for await state in activity.activityStateUpdates {
+    if state == .ended || state == .dismissed { /* 它没了 */ }
+}
+```
+
+腿二是下面这个 —— 回前台自己核对一遍：
 
 ```swift
 .onChange(of: scenePhase) { _, p in
@@ -772,21 +808,17 @@ let since: Date        // ✅ 交给 Text(_:style:.relative)，系统自己画
 **这不是 bug，是锁屏的设计** —— 系统走 vibrant 渲染，把所有内容压成单色，
 好让它在任何壁纸上都能看清。
 
-两条路，**先选一条再画图**：
+**所以：先接受它，再画图。** 把角色画成**剪影友好**的 ——
+轮廓清楚、别靠颜色区分部位、别用细线条。
+你看到的大部分锁屏桌宠是灰的，不是他们不想上色。
 
-1. **接受它** → 把角色画成**剪影友好**的：轮廓清楚、别靠颜色区分部位、
-   别用细线条。（你看到的大部分锁屏桌宠是灰的，就是这个原因。）
-2. **iOS 18+ 可以要求保留原色**：
+想要彩色的正脸，放**桌面小组件**（坑 40），那边不会被去色。
 
-```swift
-Image(uiImage: img).resizable()
-    .widgetAccentedRenderingMode(.fullColor)   // ← 只能挂在 Image 上
-    .scaledToFit()
-```
-
-⚠️ **这个修饰符只存在于 `Image`**。一旦先接了 `.scaledToFit()`（返回 `some View`）
-就调不到了，报错是 `value of type 'some View' has no member` ——
-看着像"系统版本不支持"，其实是**接的位置不对**。
+> ⚠️ **一条我自己想当然、后来撤掉的"解法"**：
+> 曾经在这里写过 `widgetAccentedRenderingMode(.fullColor)`，说 iOS 18+ 能保住原色。
+> **那是错的** —— 那个修饰符管的是 **accented（染色）模式**，
+> 而锁屏走的是 **vibrant** 渲染，两回事。我也没有实测过它能改变锁屏的表现。
+> 已经从示例里删掉了：**宁可承认做不到，也不给一个看起来像解法的东西。**
 
 ### 38. `accessoryInline` 只能是一行文字 + 一个 SF Symbol
 

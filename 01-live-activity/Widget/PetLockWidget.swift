@@ -90,30 +90,28 @@ struct PetLockView: View {
     ///
     /// 这不是 bug，是锁屏的设计（为了在任何壁纸上都能看清）。
     ///
-    /// 两条路：
-    /// 1. **接受它** —— 那就把角色画成**剪影友好**的：轮廓清楚、别靠颜色区分部位。
-    ///    实际上大部分锁屏桌宠看着是灰的，就是这个原因。
-    /// 2. **iOS 18+ 可以要求保留原色**：`.widgetAccentedRenderingMode(.fullColor)`。
-    ///    低于 18 的系统上这个修饰符不存在，所以要用 `#available` 包起来。
+    /// **所以别指望在锁屏上保住颜色，把角色画成剪影友好的**：
+    /// 轮廓清楚、别靠颜色区分部位、别用太细的线条。
+    /// 你看到的大部分锁屏桌宠是灰的，就是这个原因 —— 不是他们不想上色。
+    ///
+    /// 想要彩色的正脸，放**桌面小组件**（`PetHomeWidget`），那边不会被去色。
     @ViewBuilder
     private func pet(_ size: CGFloat) -> some View {
         if let img = UIImage(named: "Pet") {
-            // ⚠️ `widgetAccentedRenderingMode` **只存在于 `Image` 上**。
-            // 一旦接了 `.scaledToFit()`（返回 `some View`）就调不到了，
-            // 报错是"value of type 'some View' has no member" —— 看着像
-            // 版本不支持，其实是**接的位置不对**。所以先留着 Image 类型。
-            let base = Image(uiImage: img)
+            // ⚠️ 这里**没有**去试图保留原色。
+            //
+            // 曾经写过 `widgetAccentedRenderingMode(.fullColor)` 想让锁屏上的图
+            // 保住颜色 —— 那是想当然：那个修饰符管的是 **accented（染色）模式**，
+            // 而锁屏走的是 **vibrant** 渲染，两回事。
+            // 我没有验证过它能改变锁屏的表现，所以不把它写进示例里骗人。
+            //
+            // **锁屏上就是单色，按这个前提去画你的角色**（见下面的注释）。
+            Image(uiImage: img)
                 .resizable()
                 .interpolation(.none)      // 像素画别被抹平
                 .antialiased(false)
-            Group {
-                if #available(iOS 18.0, *) {
-                    base.widgetAccentedRenderingMode(.fullColor).scaledToFit()
-                } else {
-                    base.scaledToFit()
-                }
-            }
-            .frame(width: size, height: size)
+                .scaledToFit()
+                .frame(width: size, height: size)
         } else {
             Image(systemName: "pawprint.fill")
                 .font(.system(size: size * 0.7))

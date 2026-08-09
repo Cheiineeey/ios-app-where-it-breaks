@@ -120,9 +120,12 @@ xcodebuild ... -allowProvisioningUpdates build
 INFOPLIST_KEY_NSMicrophoneUsageDescription = "需要麦克风"
 ```
 
-**但它只认一部分键。不在名单里的会被静默丢掉。**
+**但它不是什么键都认。** 我们撞到过一次：写进去的键**根本没进最终的包**，
+代价是好几个小时。
 
-我们在这上面栽过一次，代价是好几个小时：
+⚠️ 说明一下边界：我没有找到苹果公开文档明确列出"哪些 `INFOPLIST_KEY_*` 受支持"，
+所以**这一条我只敢写成"我们这份工程里发生过"**，不敢写成通用定律。
+但下面那个验证方法是通用的 —— **无论如何都该去包里确认一遍。**
 
 ```
 INFOPLIST_KEY_UIBackgroundModes = "audio voip remote-notification"
