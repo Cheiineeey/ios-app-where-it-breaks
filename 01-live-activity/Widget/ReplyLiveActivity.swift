@@ -59,9 +59,13 @@ struct ReplyLiveActivity: Widget {
             } compactLeading: {
                 dot(context.state.phase)
             } compactTrailing: {
-                // 🔴 **紧凑态放不下正文，别试。**
-                // 四五个字符的宽度，塞半句话进去只会被砍成乱码。
-                // 这儿只回答一个问题：**他在动吗。**
+                // 🔴 **紧凑态的宽度是硬上限**（中文两个字左右）。
+                // 塞不下的话系统直接砍掉 —— 这儿只回答一个问题：**他在动吗。**
+                //
+                // ⚠️ **调试时注意**：状态切换（「在想」→「在说」）是有转场动画的，
+                // 截图很容易抓到中间那一帧 —— 看起来像**第二个字被裁掉了一半**。
+                // 那不是布局问题，是动画正演到一半。
+                // 判断是不是真的放不下，要看**稳定之后**的那一帧。
                 Text(label(context.state.phase))
                     .font(.caption2)
                     .frame(maxWidth: 40)
@@ -79,15 +83,21 @@ struct ReplyLiveActivity: Widget {
     /// 于是四个完全不同的处境，在屏幕上长得一模一样。
     ///
     /// 颜色是这儿唯一带宽足够的通道，别浪费掉。
+    /// 🔴 **在紧凑态里，"用大小表达状态"这条路是走不通的。**
+    ///
+    /// 第一版给"在想"套了一圈 1.8 倍的光环，想表达"还没开口"。
+    /// 真机上的结果是：那一圈在紧凑态那么小的地方**只显得笨重**，
+    /// 而且它一变大就把旁边本来就不够的宽度又挤掉一块。
+    ///
+    /// 灵动岛紧凑态的尺寸是系统定的，你能动的只有**颜色和形状**。
+    /// 所以改成同样大小：**空心 = 还没开口，实心 = 在说了。**
     @ViewBuilder
     private func dot(_ p: ReplyAttributes.ContentState.Phase) -> some View {
-        Circle()
-            .fill(color(p))
-            .frame(width: 9, height: 9)
-            // 只有"在想"是空心的：**还没开口，就别画得像已经在说了。**
-            .overlay(Circle().stroke(color(p), lineWidth: p == .thinking ? 1.5 : 0)
-                        .scaleEffect(p == .thinking ? 1.8 : 1))
-            .opacity(p == .thinking ? 0.75 : 1)
+        if p == .thinking {
+            Circle().stroke(color(p), lineWidth: 2).frame(width: 8, height: 8)
+        } else {
+            Circle().fill(color(p)).frame(width: 8, height: 8)
+        }
     }
 
     private func color(_ p: ReplyAttributes.ContentState.Phase) -> Color {
