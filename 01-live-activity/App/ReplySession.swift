@@ -43,6 +43,23 @@ final class ReplySession: ObservableObject {
     private var watchdog: Task<Void, Never>?
     private var lastPushAt = Date.distantPast
 
+    /// 🔴🔴🔴 **轮次号。这一个 Int 挡住的是一整类跨轮污染。**
+    ///
+    /// 原来没有它，于是有这么一条真实可复现的路：
+    /// 看门狗超时 → `finish(.failed)` → `running` 变 false →
+    /// **用户立刻又发了一句**（新一轮、新的 activity）→
+    /// 而上一轮那个后端请求**根本没被取消**，几秒后姗姗来迟地返回 →
+    /// 它调 `finish(.done)`，读到的却是**新一轮的 activity**：
+    /// 把新一轮的状态改成"说完"、把新一轮的实时活动 `end()` 掉、
+    /// 再把 `activity` 置空。
+    ///
+    /// 现象是"我明明刚发出去，灵动岛自己就没了"。
+    /// 而这不是偶发闪一下，是**超时 + 重发 + 旧请求晚到**就能稳定触发。
+    ///
+    /// 所以：**每一轮进来先领一个号**，之后每一个会写状态的地方都先验号。
+    /// 号对不上 = 你是上一辈子的事了，什么都别碰。
+    private var generation = 0
+
     private let backend: ReplyBackend
     init(backend: ReplyBackend = FakeReplyBackend()) { self.backend = backend }
 
@@ -63,19 +80,51 @@ final class ReplySession: ObservableObject {
             content: .init(state: state, staleDate: Date().addingTimeInterval(120)),
             pushType: nil)
 
-        armWatchdog()
-        work = Task { [weak self] in await self?.run(prompt) }
+        generation += 1
+        let gen = generation
+        armWatchdog(gen)
+        work = Task { [weak self] in await self?.run(prompt, gen) }
     }
 
-    private func run(_ prompt: String) async {
-        do {
-            try await backend.stream(prompt) { [weak self] chunk in
-                Task { @MainActor in self?.absorb(chunk) }
+    /// 🔴🔴 **把回调转成 `AsyncThrowingStream`，不要在回调里起裸 `Task`。**
+    ///
+    /// 原来是这么写的：
+    /// ```swift
+    /// try await backend.stream(prompt) { chunk in
+    ///     Task { @MainActor in self?.absorb(chunk) }   // ← 非结构化任务
+    /// }
+    /// await finish(.done)
+    /// ```
+    /// 每来一个字就扔出一个**不受管的任务**，而 `stream` 返回时
+    /// 这些任务**并不保证已经执行完**。于是 `finish(.done)` 可能先跑，
+    /// 后排队的 `absorb` 撞上 `guard running` 直接丢字 —— **最后几个字消失**。
+    ///
+    /// 「主线程一般是按顺序的」在这里靠不住：`onChunk` 是给**任意后端**调的，
+    /// 它可能在任何线程、任何执行器上触发。
+    ///
+    /// 改成把回调喂进一个流，然后 `for try await` 顺序消费：
+    /// 收字是串行的，`finish` 一定排在所有字后面。
+    private func run(_ prompt: String, _ gen: Int) async {
+        let stream = AsyncThrowingStream<String, Error> { cont in
+            Task {
+                do {
+                    try await backend.stream(prompt) { cont.yield($0) }
+                    cont.finish()
+                } catch {
+                    cont.finish(throwing: error)
+                }
             }
-            await finish(.done)
+        }
+        do {
+            for try await chunk in stream {
+                guard gen == generation else { return }   // 上一辈子的字，丢掉
+                absorb(chunk)
+            }
+            await finish(.done, gen)
         } catch {
+            guard gen == generation else { return }
             note = error.localizedDescription
-            await finish(.failed)
+            await finish(.failed, gen)
         }
     }
 
@@ -86,7 +135,7 @@ final class ReplySession: ObservableObject {
         let wasThinking = (phase == .thinking)
         text += chunk
         if wasThinking { phase = .speaking }
-        armWatchdog()                     // 有动静就把看门狗往后推
+        armWatchdog(generation)           // 有动静就把看门狗往后推
         push(force: wasThinking)          // 🔴 状态变了要立刻推，见下
     }
 
@@ -109,12 +158,24 @@ final class ReplySession: ObservableObject {
             phase: phase,
             preview: ReplyAttributes.ContentState.trim(text),
             updatedAt: now, note: note)
-        Task { await activity.update(.init(state: state, staleDate: now.addingTimeInterval(120))) }
+        // 同 FocusSession.enqueue：连续两次 push 也会赛跑，排成一条链
+        enqueue { await activity.update(.init(state: state, staleDate: now.addingTimeInterval(120))) }
     }
 
     // MARK: 收尾
 
-    private func finish(_ end: ReplyAttributes.ContentState.Phase) async {
+    /// 更新排队，理由见 `FocusSession.enqueue`。
+    private func enqueue(_ op: @escaping @Sendable () async -> Void) {
+        let prev = updateChain
+        updateChain = Task { await prev?.value; await op() }
+    }
+
+    private var updateChain: Task<Void, Never>?
+
+    private func finish(_ end: ReplyAttributes.ContentState.Phase, _ gen: Int) async {
+        // 🔴 号对不上就什么都别做 —— 见 `generation` 那段注释。
+        // 少了这一行，一个迟到的旧请求会把**新一轮**的实时活动结束掉。
+        guard gen == generation else { return }
         watchdog?.cancel(); watchdog = nil
         phase = end
         guard let activity else { return }
@@ -123,6 +184,9 @@ final class ReplySession: ObservableObject {
             preview: ReplyAttributes.ContentState.trim(text),
             updatedAt: Date(), note: note)
         // 说完了留一会儿再消失 —— 直接消失像崩了，留一下像"完成了"。
+        // 🔴 收尾要排在前面那些 update **后面** —— 否则可能先 end 再收到一条
+        // 迟到的 update，卡片会在消失前闪一下旧内容。
+        await updateChain?.value
         await activity.end(.init(state: state, staleDate: nil),
                            dismissalPolicy: .after(Date().addingTimeInterval(8)))
         self.activity = nil
@@ -144,14 +208,27 @@ final class ReplySession: ObservableObject {
     ///
     /// 这里的做法：**只要还有字在往外吐，看门狗就不断往后推**；
     /// 一旦超过这么久一点动静都没有，自己判失败、自己收尾。
-    private func armWatchdog() {
+    private func armWatchdog(_ gen: Int) {
         watchdog?.cancel()
         watchdog = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 25_000_000_000)   // 25 秒没动静
-            guard !Task.isCancelled, let self, await self.running else { return }
-            await MainActor.run { self.note = "等太久了，没有收到回应" }
-            await self.finish(.failed)
+            guard !Task.isCancelled, let self else { return }
+            await self.timedOut(gen)
         }
+    }
+
+    /// 超时收尾。
+    ///
+    /// 🔴 **判超时的时候必须把那一路请求也掐掉。**
+    /// 原来这里只改自己的状态就完事，后端那个任务还在跑 ——
+    /// 它迟早会回来，然后对着**下一轮**的 activity 收尾（见 `generation`）。
+    /// 「我放弃等它了」和「让它停下」是两件事，只做前一件就是留了个雷。
+    private func timedOut(_ gen: Int) async {
+        guard gen == generation, running else { return }
+        work?.cancel()
+        work = nil
+        note = "等太久了，没有收到回应"
+        await finish(.failed, gen)
     }
 
     // MARK: 冷启动接回

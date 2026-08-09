@@ -60,7 +60,7 @@ final class FocusSession: ObservableObject {
         let remaining = max(0, activity.content.state.endsAt.timeIntervalSinceNow)
         paused = true
         expiryTask?.cancel()      // 暂停了就没有"到点"这回事
-        Task {
+        enqueue {
             await activity.update(.init(
                 state: .init(endsAt: activity.content.state.endsAt,
                              pausedRemaining: remaining),
@@ -74,7 +74,7 @@ final class FocusSession: ObservableObject {
         paused = false
         let newEnd = Date().addingTimeInterval(remaining)
         scheduleExpiry(at: newEnd)      // 🔴 截止时刻变了，定时也要跟着改
-        Task {
+        enqueue {
             await activity.update(.init(
                 state: .init(endsAt: newEnd, pausedRemaining: nil),
                 staleDate: newEnd))      // 跟 start 一个口径，不给余量
@@ -96,7 +96,7 @@ final class FocusSession: ObservableObject {
         todayMinutes = FocusShared.todayMinutes
         WidgetCenter.shared.reloadTimelines(ofKind: FocusShared.todayWidgetKind)
 
-        Task {
+        enqueue {
             // `.immediate` 立刻消失；`.after(date)` 会在锁屏上多留一会儿；
             // `.default` 是系统自己定（大约四小时）。
             // 留一会儿更像"完成了"，直接消失像"崩了"。
@@ -138,6 +138,23 @@ final class FocusSession: ObservableObject {
         if activity.content.state.endsAt <= Date() { finish() }
     }
 
+
+    /// 🔴🔴 **发给 ActivityKit 的更新必须串行，不能各起各的 `Task`。**
+    ///
+    /// 原来暂停和继续各自 `Task { await activity.update(...) }`。
+    /// 两个任务之间**没有任何顺序保证** —— 快速点「暂停」再点「继续」时，
+    /// 完全可能是"继续"那条先到、"暂停"那条后到：
+    /// 内部状态是运行中，而灵动岛上定格在暂停。
+    /// 同样的赛跑也会发生在一个没送达的 update 和 `end()` 之间。
+    ///
+    /// 这里把所有更新排成一条链：新的那个先 `await` 上一个的结果再发。
+    /// 顺序就是调用顺序，跟它们各自跑多久无关。
+    private func enqueue(_ op: @escaping @Sendable () async -> Void) {
+        let prev = updateChain
+        updateChain = Task { await prev?.value; await op() }
+    }
+
+    private var updateChain: Task<Void, Never>?
     /// 🔴🔴 **系统帮你画秒数，但它不帮你收尾。**
     ///
     /// ActivityKit **没有**"到点了叫我一下"的回调。倒计时归零那一刻，
