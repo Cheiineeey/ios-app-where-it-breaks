@@ -31,14 +31,21 @@ final class FocusSession: ObservableObject {
             pausedRemaining: nil)
 
         do {
-            // `staleDate` 是"过了这个点，这张卡上的数就不可信了"。
-            // 系统会把它画成灰的。给它一点余量，别正好等于结束时刻。
+            // 🔴 **`staleDate` 就设在截止时刻，别给余量。**
+            //
+            // 它的意思是"过了这个点，卡上这些数就别当真了"，系统会把它画灰。
+            // 而倒计时归零之后那个 `0:00` **恰恰就是不该再被当真的东西** ——
+            // 它既可能是"刚刚结束"，也可能是"两小时前就结束了，只是没人来收"。
+            // 画灰是这两种情况唯一诚实的表达。
+            //
+            // 原来这里给了 60 秒余量，等于让一个已经作废的数字再"新鲜"一分钟。
             activity = try Activity.request(
                 attributes: attrs,
-                content: .init(state: state, staleDate: state.endsAt.addingTimeInterval(60)),
+                content: .init(state: state, staleDate: state.endsAt),
                 pushType: nil)   // nil = 只在本地更新。**要用推送更新才需要付费账号。**
             running = true
             paused = false
+            scheduleExpiry(at: state.endsAt)
         } catch {
             // 起不来的常见原因：Info.plist 少了 NSSupportsLiveActivities、
             // 用户在设置里关了、或者同时活着的 Activity 太多。
@@ -52,6 +59,7 @@ final class FocusSession: ObservableObject {
         guard let activity, running, !paused else { return }
         let remaining = max(0, activity.content.state.endsAt.timeIntervalSinceNow)
         paused = true
+        expiryTask?.cancel()      // 暂停了就没有"到点"这回事
         Task {
             await activity.update(.init(
                 state: .init(endsAt: activity.content.state.endsAt,
@@ -65,10 +73,11 @@ final class FocusSession: ObservableObject {
               let remaining = activity.content.state.pausedRemaining else { return }
         paused = false
         let newEnd = Date().addingTimeInterval(remaining)
+        scheduleExpiry(at: newEnd)      // 🔴 截止时刻变了，定时也要跟着改
         Task {
             await activity.update(.init(
                 state: .init(endsAt: newEnd, pausedRemaining: nil),
-                staleDate: newEnd.addingTimeInterval(60)))
+                staleDate: newEnd))      // 跟 start 一个口径，不给余量
         }
     }
 
@@ -78,6 +87,7 @@ final class FocusSession: ObservableObject {
         guard let activity, running else { return }
         running = false
         paused = false
+        expiryTask?.cancel()
 
         // 记一笔今天的账，然后**让 widget 重新画**。
         // 🔴 不叫 `reloadTimelines` 的话，桌面上那个数会一直是旧的 ——
@@ -117,12 +127,46 @@ final class FocusSession: ObservableObject {
         // app 在后台也不会被叫醒 —— 时间到了那张卡就一直挂在锁屏上，
         // 数字停在 0:00，看起来像"卡住了"。
         // 所以回到前台的第一件事：**过期的先结掉。**
+        // 接回来的这一轮同样需要有人盯着到点（原来漏了，只在 start 里挂）
+        scheduleExpiry(at: live.content.state.endsAt)
         checkExpiry()
     }
 
-    /// 时间到了就自己收尾。回前台的时候叫一次就够。
+    /// 时间到了就自己收尾。回前台的时候叫一次。
     func checkExpiry() {
         guard let activity, running, !paused else { return }
         if activity.content.state.endsAt <= Date() { finish() }
     }
+
+    /// 🔴🔴 **系统帮你画秒数，但它不帮你收尾。**
+    ///
+    /// ActivityKit **没有**"到点了叫我一下"的回调。倒计时归零那一刻，
+    /// 没有任何人会被叫醒 —— 那张卡就一直挂在锁屏上停在 `0:00`，
+    /// 直到有人（只能是你的 app）去 `end()` 它。
+    ///
+    /// 真机上的样子：计时结束，屏幕锁着，灵动岛上那个 `0:00` 一直在那儿，
+    /// **必须打开 app 才会消失**。
+    ///
+    /// 这是"时间类"灵动岛省心背后的代价，能做的只有三层，**一层比一层弱**：
+    ///
+    /// 1. **app 还活着** → 这个定时任务准点收尾（前台一定行，
+    ///    切到后台之后 iOS 给一小段执行时间，之后会把它挂起）
+    /// 2. **app 被挂起过** → 回前台时 `checkExpiry()` 补收
+    /// 3. **app 被划掉了** → 谁都救不了它，只能靠 `staleDate` 让系统画灰，
+    ///    然后等下次打开 app 时 `reattach()` 收摊
+    ///
+    /// 想要"关了 app 也准点消失"，只有 ActivityKit 推送一条路 —— 那要付费账号。
+    /// **这个限制没法用更聪明的代码绕过去，只能承认它。**
+    private func scheduleExpiry(at date: Date) {
+        expiryTask?.cancel()
+        let wait = date.timeIntervalSinceNow
+        guard wait > 0 else { return }
+        expiryTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            await self?.checkExpiry()
+        }
+    }
+
+    private var expiryTask: Task<Void, Never>?
 }
