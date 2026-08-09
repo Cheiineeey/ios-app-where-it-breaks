@@ -44,9 +44,16 @@ struct FocusLiveActivity: Widget {
                 // 🔴 **紧凑态的宽度是有硬上限的**（大约四五个字符）。
                 // 塞不下的话系统会直接把它砍掉或者不显示 ——
                 // 所以这儿只放 `mm:ss`，不放标题、不放进度条。
+                // 🔴 **别在紧凑态里写 `.frame(maxWidth:)`。**
+                //
+                // 加了之后系统给的那块地方会被你自己撑成固定宽度，
+                // 而 `Text` 在里面**默认居中** —— 于是数字右边空出一截，
+                // 看起来像"没贴着边"，怎么调 padding 都不对。
+                //
+                // 系统本来就会把 compactTrailing 贴着胶囊右侧排，
+                // **什么都不写才是对的**。
                 countdown(context)
                     .monospacedDigit()
-                    .frame(maxWidth: 52)
             } minimal: {
                 icon(18)
             }

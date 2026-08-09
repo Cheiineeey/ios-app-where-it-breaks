@@ -66,9 +66,9 @@ struct ReplyLiveActivity: Widget {
                 // 截图很容易抓到中间那一帧 —— 看起来像**第二个字被裁掉了一半**。
                 // 那不是布局问题，是动画正演到一半。
                 // 判断是不是真的放不下，要看**稳定之后**的那一帧。
+                // 别加 `.frame(maxWidth:)` —— 会把内容顶到中间去，见 FocusLiveActivity
                 Text(label(context.state.phase))
                     .font(.caption2)
-                    .frame(maxWidth: 40)
             } minimal: {
                 dot(context.state.phase)
             }
