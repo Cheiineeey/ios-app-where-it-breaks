@@ -21,8 +21,12 @@
 | 桌面小组件 | ✅ |
 | 灵动岛 / 实时活动 | ✅ |
 | 推送、来电、读健康数据 | ❌ |
+| 屏幕共享（广播扩展） | ❓ 见 [05](05-screen-share/) |
 
 分界线很清楚：**要不要"服务器主动找上你的手机"。**
+
+（最后那个 ❓ 不是含糊其辞 —— 是**苹果官方两页说法自相矛盾**，
+而我们只在付费账号上验过。查证过程写在 [05 最后一节](05-screen-share/README.md#免费账号能不能做这个我去查了官方官方自己打架)。）
 免费账号真正的代价不是功能，是**签出来的 app 七天后过期**（插线再 Run 一次就续上）。
 
 ### ② 签名相关的报错，几乎从不指向真实原因
@@ -69,6 +73,7 @@ codesign -d --entitlements - YourApp.app            # 看权限真正有什么
 | [02-calls](02-calls/) | **系统级来电界面**：CallKit + VoIP 推送 + 音频那条链 | — | 是 |
 | [03-permissions](03-permissions/) | **定位 / 天气 / 健康**：被拒绝的时候它们都不报错 | — | 部分 |
 | [04-push](04-push/) | **推送**：APNs、那把只能下载一次的 `.p8`、沙盒和生产两台服务器 | — | 是 |
+| [05-screen-share](05-screen-share/) | **让它看一眼你的屏幕**：ReplayKit 广播扩展、50MB 里塞一帧、"没有偷看的路"这件事，以及**拿到那张图之后还差的三块** | — | ❓ |
 
 （写完一篇放一篇，不预告。「代码」那一列是加分项，不是门槛。）
 
@@ -115,6 +120,7 @@ Xcode 26.6 / iOS 26 上写的和验的。**免费 Apple ID 能走到哪一步，
 | 让 iPhone 收到系统推送 | [**ios-web-push**](https://github.com/Cheiineeey/ios-web-push) —— PWA + VAPID + Service Worker，**不用 APNs 证书、不用上架** | [04-push](04-push/)：APNs 原生推送（要付费账号，但能做 VoIP 来电） |
 | 读心率 / 睡眠，让 AI 感知你的状态 | [**always-here**](https://github.com/Cheiineeey/always-here) —— Apple Watch + 快捷指令，**不用写 app** | [03-permissions](03-permissions/)：原生 HealthKit（要付费账号，能后台自动传） |
 | 让 AI 给你打电话 | [**callhome**](https://github.com/Cheiineeey/callhome) —— 自建语音通话栈，转写 / TTS / 留言，**声音不出你的服务器** | [02-calls](02-calls/)：CallKit 系统级来电界面（锁屏全屏、进通话记录） |
+| 让 AI 看一眼你的屏幕 | **没有。** 网页拿不到别的 app 的画面，这条只有原生一条路 | [05-screen-share](05-screen-share/)：ReplayKit 广播扩展 |
 
 **两条路不是替代关系，是叠加的**：先用免费那条把事做成，
 等你确实需要"锁屏全屏来电"「灵动岛上一直待着」这种只有原生能给的东西，再来看这边。

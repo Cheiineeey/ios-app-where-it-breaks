@@ -40,6 +40,32 @@
 > 但小组件和灵动岛我们是在付费账号上做的，"免费也能跑"是按苹果文档和
 > 能力清单推断的。**如果你用免费账号撞到墙了，那是文档该补的地方。**
 
+### 🔴 顺带一条重要的：苹果那张能力清单，**不能拿来预测免费签名**
+
+你会搜到这张表：[Supported capabilities (iOS)](https://developer.apple.com/support/app-capabilities/)。
+它有三列，最后一列叫 **Apple Developer**，看起来就是"免费账号"，
+而且 App Groups、推送、HealthKit 在那一列**全是 ✓**。
+
+**别信这张表能预测你的情况**，两个原因：
+
+1. **那一列不是 Xcode 里的 Personal Team。** "Apple Developer" 指的是
+   同意了开发者协议、能进 developer.apple.com 后台的免费账号；
+   而你拿日常 Apple ID 在 Xcode 里直接签名，用的是 Personal Team。
+   **苹果那张表里根本没有 Personal Team 这一列。**
+2. **我们有反例。** HealthKit 在那张表的免费列上是 ✓，
+   但我们在真机上就是被 Personal Team 挡住了。
+
+而另一页 [Choosing a Membership](https://developer.apple.com/support/compare-memberships/)
+又把"**Advanced app capabilities and services**"整个划给付费会员，
+不说具体是哪些。**两页对不上，而且都不回答你真正想问的那个问题。**
+
+苹果对免费签名唯一说清楚的只有这三条：
+App ID 最多 10 个 / 每平台最多 3 台设备 / 描述文件 **7 天过期**。
+
+> **结论：免费账号能不能开某个能力，只能自己试。**
+> 试的顺序是"能少加就少加"—— 先把最小的那个跑通，
+> 再一个一个加 capability，这样报错才指得出是哪一个。
+
 ---
 
 ## 如果你确实要那个付费账号：申请时的四堵墙
