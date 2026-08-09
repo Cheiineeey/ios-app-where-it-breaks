@@ -67,6 +67,7 @@ final class PetCompanion: ObservableObject {
         // 写完必须叫一次 reload，否则锁屏上那句话一直是旧的（同坑 3）。
         FocusShared.petMood = line
         WidgetCenter.shared.reloadTimelines(ofKind: FocusShared.petLockWidgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: FocusShared.petHomeWidgetKind)
         guard let activity else { return }
         await activity.update(.init(
             state: .init(mood: line, since: activity.content.state.since),

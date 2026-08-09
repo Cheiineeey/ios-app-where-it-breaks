@@ -68,6 +68,8 @@ enum FocusShared {
     /// 锁屏小组件的 kind。`reloadTimelines(ofKind:)` 要用它，
     /// 必须跟 `StaticConfiguration(kind:)` 里写的一致。
     static let petLockWidgetKind = "PetLockWidget"
+    /// 桌面那块桌宠小组件的 kind
+    static let petHomeWidgetKind = "PetHomeWidget"
 
     /// 桌宠现在那句话。**app 和 widget 通过 App Group 共用这一个值。**
     static var petMood: String {
