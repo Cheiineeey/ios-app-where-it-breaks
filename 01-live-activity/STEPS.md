@@ -369,7 +369,7 @@ error: Provisioning profile ... doesn't include the com.apple.security.applicati
 把图拖进 Xcode 的时候如果只勾了 app target，widget 完全看不见它 ——
 **不报错、不警告、不崩，就是不显示。**
 
-跟坑 3（App Group 填错）和坑 5（共享文件漏勾 target）是同一族：
+跟坑 3（App Group ID 填错）和**第五步那个「共享文件漏勾 target」**是同一族：
 **Xcode 里"这个文件属于谁"这件事，错了从来不会有声音。**
 
 所以 `icon(_:)` 写成 `UIImage(named:)` + `if let`，而不是直接 `Image("IslandIcon")`：
@@ -865,3 +865,25 @@ WidgetCenter.shared.reloadTimelines(ofKind: FocusShared.petLockWidgetKind)
 ```swift
 .containerBackground(for: .widget) { 你的背景 }
 ```
+
+### 42. 🔴 小组件读不到实时活动的 `attributes`，别在两处各写一份名字
+
+实时活动能从 `context.attributes.name` 拿到角色名字，
+**但小组件读不到那个** —— 它们是两套完全独立的东西。
+
+于是很自然会在锁屏小组件里直接写死一个字符串。结果是：
+你在 app 里把名字改了，**锁屏上还是老的，而且不报错**。
+
+同一个事实存了两份，早晚会分岔。名字和心情一样，走 App Group：
+
+```swift
+static var petName: String {
+    get { store?.string(forKey: "pet.name") ?? "小家伙" }
+    set { store?.set(newValue, forKey: "pet.name") }
+}
+```
+
+> **这是本仓库第三次撞同一条**：坑 3（App Group ID 两处填不一致）、
+> 坑 30（本地 `settled` 和 `Activity.activities` 不一致）、
+> 加上这一条。
+> **凡是同一个事实被抄了两份，就等着它们分岔。**

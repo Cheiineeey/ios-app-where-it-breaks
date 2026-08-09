@@ -28,21 +28,22 @@ struct PetLockWidget: Widget {
 
 struct PetLockEntry: TimelineEntry {
     let date: Date
+    let name: String
     let mood: String
 }
 
 struct PetLockProvider: TimelineProvider {
     func placeholder(in context: Context) -> PetLockEntry {
-        PetLockEntry(date: Date(), mood: "在你旁边")
+        PetLockEntry(date: Date(), name: "小家伙", mood: "在你旁边")
     }
     func getSnapshot(in context: Context, completion: @escaping (PetLockEntry) -> Void) {
-        completion(PetLockEntry(date: Date(), mood: FocusShared.petMood))
+        completion(PetLockEntry(date: Date(), name: FocusShared.petName, mood: FocusShared.petMood))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<PetLockEntry>) -> Void) {
         // 🔴 小组件**不会自己知道 App Group 里的值变了**（同坑 3）——
         // app 里换了心情要调 `WidgetCenter.shared.reloadTimelines(ofKind:)`。
         // 这里再给一个兜底：一小时后系统自己来问一次。
-        let entry = PetLockEntry(date: Date(), mood: FocusShared.petMood)
+        let entry = PetLockEntry(date: Date(), name: FocusShared.petName, mood: FocusShared.petMood)
         completion(Timeline(entries: [entry],
                             policy: .after(Date().addingTimeInterval(3600))))
     }
@@ -63,7 +64,7 @@ struct PetLockView: View {
             HStack(spacing: 8) {
                 pet(30)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("小家伙").font(.headline)
+                    Text(entry.name).font(.headline)
                     Text(entry.mood).font(.caption).lineLimit(2)
                 }
                 Spacer(minLength: 0)

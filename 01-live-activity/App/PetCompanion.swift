@@ -11,7 +11,11 @@ final class PetCompanion: ObservableObject {
 
     private var activity: Activity<PetAttributes>?
     private let name: String
-    init(name: String = "小家伙") { self.name = name }
+    init(name: String = "小家伙") {
+        self.name = name
+        // 名字也共享出去，否则锁屏小组件只能写死一个（见 FocusShared.petName）
+        FocusShared.petName = name
+    }
 
     var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
 

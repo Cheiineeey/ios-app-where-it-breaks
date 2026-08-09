@@ -77,6 +77,17 @@ enum FocusShared {
         set { store?.set(newValue, forKey: "pet.mood") }
     }
 
+    /// 🔴 **名字也要走这儿，别在小组件里写死。**
+    ///
+    /// 实时活动能从 `attributes.name` 拿到名字，可**小组件读不到那个** ——
+    /// 它们是两套东西。于是很容易在锁屏小组件里直接写一个字符串，
+    /// 结果就是：改了 app 里的名字，锁屏上还是老的，
+    /// **而且不报错**（同一个东西存了两份，必然分岔 —— 本仓库第三次撞这条）。
+    static var petName: String {
+        get { store?.string(forKey: "pet.name") ?? "小家伙" }
+        set { store?.set(newValue, forKey: "pet.name") }
+    }
+
     static func addMinutes(_ n: Int) {
         guard let store else { return }
         store.set(todayMinutes + n, forKey: todayKey())
