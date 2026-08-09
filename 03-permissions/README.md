@@ -66,6 +66,13 @@ iOS 的定位弹窗有三个选项，中间那个是**「允许一次」**。
 
 > ⚠️ HealthKit 是**唯一一个免费账号明确做不了**的：
 > Personal Team 签名不支持这个 entitlement。这一节需要付费账号。
+>
+> 💡 **不写 app 也能读到手表数据**：
+> [**always-here**](https://github.com/Cheiineeey/always-here) 用
+> Apple Watch + iOS 快捷指令把心率、睡眠、HRV 传到自己的服务器 ——
+> **不用 Xcode、不用付费账号**。
+> 原生这条路买到的是：**后台自动上传**（不用每次手动点快捷指令）
+> 和更细的采样。先用快捷指令跑通，再决定值不值得。
 
 ### 6. 🔴🔴 被拒绝读取的时候，HealthKit 不抛错 —— 它返回一片 nil
 

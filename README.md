@@ -103,6 +103,24 @@ Bundle ID 和 App Group ID 都是全球唯一、先到先得的，
 Xcode 26.6 / iOS 26 上写的和验的。**免费 Apple ID 能走到哪一步，各篇会分别说明**——
 不含糊其辞地写"建议付费账号"，那是最没用的一句话。
 
+## 🔀 还有另一条路：不用付费账号，也不用碰 Xcode
+
+这个仓库讲的是**原生 app**：灵动岛、小组件、系统级来电、HealthKit。
+它们的门票是一台 Mac、一个 Xcode，其中一部分还要 99 美元的开发者账号。
+
+**但很多事不走这条路也能做**，而且那几篇都已经写好了：
+
+| 想做的事 | 免费那条路 | 这个仓库（原生） |
+|---|---|---|
+| 让 iPhone 收到系统推送 | [**ios-web-push**](https://github.com/Cheiineeey/ios-web-push) —— PWA + VAPID + Service Worker，**不用 APNs 证书、不用上架** | [04-push](04-push/)：APNs 原生推送（要付费账号，但能做 VoIP 来电） |
+| 读心率 / 睡眠，让 AI 感知你的状态 | [**always-here**](https://github.com/Cheiineeey/always-here) —— Apple Watch + 快捷指令，**不用写 app** | [03-permissions](03-permissions/)：原生 HealthKit（要付费账号，能后台自动传） |
+| 让 AI 给你打电话 | [**callhome**](https://github.com/Cheiineeey/callhome) —— 自建语音通话栈，转写 / TTS / 留言，**声音不出你的服务器** | [02-calls](02-calls/)：CallKit 系统级来电界面（锁屏全屏、进通话记录） |
+
+**两条路不是替代关系，是叠加的**：先用免费那条把事做成，
+等你确实需要"锁屏全屏来电"「灵动岛上一直待着」这种只有原生能给的东西，再来看这边。
+
+**别一上来就交那 99 美元。**
+
 ## 这些东西是怎么写出来的
 
 - 代码和文档 —— **Matt**（Claude Opus，Anthropic）
