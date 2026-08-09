@@ -30,7 +30,15 @@ struct ReplyLiveActivity: Widget {
                         Text(note).font(.caption).foregroundStyle(.orange)
                     }
                 }
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
+                // 等了多久 —— 同样交给系统画，这一整块不花任何 update。
+                // 结束之后不该再走，所以只在进行中显示。
+                if context.state.phase == .thinking || context.state.phase == .speaking {
+                    Text(context.attributes.startedAt, style: .timer)
+                        .font(.title3).monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 2)
+                }
             }
             .padding()
             .activityBackgroundTint(.black.opacity(0.5))
@@ -44,9 +52,15 @@ struct ReplyLiveActivity: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(label(context.state.phase))
-                        .font(.caption).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    VStack(alignment: .trailing, spacing: 1) {
+                        if context.state.phase == .thinking || context.state.phase == .speaking {
+                            Text(context.attributes.startedAt, style: .timer)
+                                .font(.callout).monospacedDigit()
+                        }
+                        Text(label(context.state.phase))
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     Text(context.state.preview.isEmpty
@@ -59,16 +73,32 @@ struct ReplyLiveActivity: Widget {
             } compactLeading: {
                 dot(context.state.phase)
             } compactTrailing: {
-                // 🔴 **紧凑态的宽度是硬上限**（中文两个字左右）。
-                // 塞不下的话系统直接砍掉 —— 这儿只回答一个问题：**他在动吗。**
+                // 🔴🔴 **这一格是这个文件里最值钱的地方：把两类混起来用。**
                 //
-                // ⚠️ **调试时注意**：状态切换（「在想」→「在说」）是有转场动画的，
-                // 截图很容易抓到中间那一帧 —— 看起来像**第二个字被裁掉了一半**。
-                // 那不是布局问题，是动画正演到一半。
-                // 判断是不是真的放不下，要看**稳定之后**的那一帧。
-                // 别加 `.frame(maxWidth:)` —— 会把内容顶到中间去，见 FocusLiveActivity
-                Text(label(context.state.phase))
-                    .font(.caption2)
+                // 第一版这儿放的是「在想」「在说」两个静态字。能看，但有两个毛病：
+                // ① 信息量太小 —— 只说了"在想"，没说"想了多久"；
+                // ② **看不出它是活的** —— 一个不动的词，跟卡死了长得一模一样。
+                //
+                // 而"等了多久"是**时间** —— 于是可以交给系统画：
+                // `Text(_:style:.timer)` 自己会跑，**一次 update 都不花**。
+                // 用户看见数字在动，就知道这一轮还活着。
+                //
+                // 所以正确的分工是：**状态（在想/在说）你推，时长交给系统。**
+                // 别把"时间类"和"状态类"当成二选一 —— **混用才是最优解**。
+                //
+                // 说完/断了之后就不该再走了，换成一个定格的图标。
+                //
+                // ⚠️ 顺带两条：别加 `.frame(maxWidth:)`（会把内容顶到中间去）；
+                // 状态切换是有转场动画的，截图容易抓到中间帧，看着像被裁了一半。
+                if context.state.phase == .thinking || context.state.phase == .speaking {
+                    Text(context.attributes.startedAt, style: .timer)
+                        .font(.caption2).monospacedDigit()
+                } else {
+                    Image(systemName: context.state.phase == .done
+                          ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(color(context.state.phase))
+                }
             } minimal: {
                 dot(context.state.phase)
             }
