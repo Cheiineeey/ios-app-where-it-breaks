@@ -1,0 +1,206 @@
+# 00 · 入门：把一个 app 装到自己手机上
+
+**目标只有一个：你写的东西，出现在你自己手机的桌面上。**
+
+在此之前的所有教程都会告诉你"打开 Xcode 新建工程"，然后跳过真正会卡住你的部分：
+账号要不要钱、签名是什么、为什么装上去七天就打不开了、
+为什么同一份代码在你这儿签不下来。
+
+这一篇没有配套代码 —— 它讲的是**在写第一行代码之前，你会撞到的那几堵墙**。
+
+---
+
+## 先回答那个最贵的问题：要不要交 99 美元
+
+**大部分情况：不用。**
+
+网上一堆教程开口就是"你需要一个付费开发者账号"，这句话劝退了很多人，而且它是错的。
+
+| 你想做的事 | 免费 Apple ID 够不够 |
+|---|:---:|
+| 写个 app 装到自己手机上 | ✅ 够 |
+| 桌面小组件 | ✅ 够 |
+| 灵动岛 / 实时活动 | ✅ 够 |
+| 读健康数据（HealthKit） | ❌ 要付费 |
+| 推送通知（APNs） | ❌ 要付费 |
+| 来电界面（CallKit + VoIP 推送） | ❌ 要付费 |
+| 上架 App Store / TestFlight 给别人装 | ❌ 要付费 |
+
+**免费账号的真正代价不是功能，是七天。**
+
+免费签名（Personal Team）签出来的 app，**七天后过期**，点开就闪退。
+解决办法是插上线再 Run 一次，续七天。不麻烦，但你得记得。
+
+分界线其实很清楚：**要不要"服务器主动找上你的手机"**。
+推送、来电、后台健康数据上传 —— 这些都是苹果服务器要替你送东西，
+所以要认得你是谁，所以要钱。
+
+> 本仓库的态度：**只写实测过的**。
+> 免费账号在 HealthKit 上确实被挡过（Personal Team 不支持那个 entitlement）；
+> 但小组件和灵动岛我们是在付费账号上做的，"免费也能跑"是按苹果文档和
+> 能力清单推断的。**如果你用免费账号撞到墙了，那是文档该补的地方。**
+
+---
+
+## 装到手机上：最短路径
+
+1. Xcode → 顶部 Signing & Capabilities → **Team 选你自己的 Apple ID**
+   （没有就点 Add an Account，用日常那个 Apple ID 登录就行，不用注册开发者）
+2. 手机插上线，Xcode 左上角设备选你的手机
+3. ⌘R
+
+第一次会多两步，两步都在**手机上**不在电脑上：
+
+- 手机弹「不受信任的开发者」→ 设置 → 通用 → VPN与设备管理 → 点你的账号 → 信任
+- iOS 16 起还要开：设置 → 隐私与安全性 → **开发者模式** → 打开 → 重启手机
+
+> 🔴 **这两步都不会有任何提示告诉你去哪儿开。**
+> Xcode 只会说安装失败，或者干脆装上了但点开闪退。
+
+---
+
+## 第一堵墙：Xcode 装完还不能用
+
+Xcode 26 起，**iOS 的平台组件是分开下的**，大概 8.5 GB。
+不下的话你连模拟器都跑不了，而报错不会说"你缺组件"。
+
+```bash
+xcodebuild -downloadPlatform iOS
+```
+
+（图形界面里在 Settings → Components。命令行这条更快。）
+
+---
+
+## 第二堵墙：签名相关的报错，全都在说谎
+
+这是整个 iOS 开发最劝退的地方：**签名失败的报错，几乎从不指向真实原因。**
+
+同一堆报错我们撞过**两次，两个完全不同的根因**：
+
+```
+error: Provisioning profile "iOS Team Provisioning Profile: *"
+       doesn't include the App Groups capability.
+```
+
+**第一次的真相**：命令行 `xcodebuild` 默认**不会**替你去苹果后台注册
+App ID 和 capability，Xcode 图形界面是偷偷帮你做了。加一个参数就好：
+
+```bash
+xcodebuild ... -allowProvisioningUpdates build
+```
+
+**第二次的真相**（见 [01 的坑 11](../01-live-activity/STEPS.md)）：
+那个 App Group 的名字**被别人注册走了**。报错里一个字都没提这件事。
+
+> **教训：签名报错不要照着搜。** 它描述的是"结果"（描述文件里没有这个权限），
+> 不是"原因"（为什么没有）。
+
+### 好消息：大部分 capability 会自动开
+
+我们一度以为每加一个能力都要去 developer.apple.com 点一遍。**不用。**
+加上 `-allowProvisioningUpdates` 之后，这些都是自动注册下来的，全部实测过：
+
+- `com.apple.developer.healthkit` 及 `.background-delivery`
+- `com.apple.developer.weatherkit`
+- `aps-environment`（推送）
+- App Groups
+
+（验证方法：`codesign -d --entitlements - YourApp.app` 看包里到底有什么。
+**别信 Xcode 界面上的勾，信包里的。**）
+
+---
+
+## 第三堵墙：`INFOPLIST_KEY_*` 不是万能的
+
+现在的 Xcode 工程默认 `GENERATE_INFOPLIST_FILE = YES` ——
+没有 Info.plist 文件，配置写成 build setting，比如：
+
+```
+INFOPLIST_KEY_NSMicrophoneUsageDescription = "需要麦克风"
+```
+
+**但它只认一部分键。不在名单里的会被静默丢掉。**
+
+我们在这上面栽过一次，代价是好几个小时：
+
+```
+INFOPLIST_KEY_UIBackgroundModes = "audio voip remote-notification"
+```
+
+编译过、签名过、装机过。然后 `PKPushRegistry` **永远拿不到 VoIP token**，
+日志上一个错都没有。真相是这个键**根本没进包**。
+
+验证方法（记住这一条，它能省你很多时间）：
+
+```bash
+plutil -p /path/to/YourApp.app/Info.plist
+```
+
+**你以为写进去的东西，去包里确认一遍。**
+
+需要它的时候，就老老实实放一个真的 `Info.plist`：
+只写那几个特殊的键，`INFOPLIST_FILE` 指过去，
+`GENERATE_INFOPLIST_FILE` 保持 YES（自动生成的键会合并进来）。
+
+> ⚠️ **别把这个 Info.plist 放在 Xcode 16+ 的"同步文件夹组"里面**
+>（就是那种蓝色的、引用整个文件夹的组）。
+> 它会被当成资源再打包一次：`Multiple commands produce .../Info.plist`。
+> **放工程根目录。**
+
+---
+
+## 第四堵墙：源码可以放 iCloud，构建产物不行
+
+报错长这样，**完全看不出跟 iCloud 有关**：
+
+```
+.../YourApp.appex: resource fork, Finder information,
+or similar detritus not allowed
+Command CodeSign failed with a nonzero exit code
+```
+
+真相：iCloud 会给同步范围内的文件挂扩展属性
+（`com.apple.FinderInfo` 之类），而 `codesign` **拒绝签任何带这类属性的东西**。
+
+而且 `xattr -cr` 清掉没用 —— **文件一生成，iCloud 立刻又打上**。
+
+```bash
+xcodebuild ... SYMROOT=/tmp/Build OBJROOT=/tmp/Build build
+```
+
+（Xcode 图形界面默认把产物放在 `~/Library/Developer/Xcode/DerivedData`，
+本来就在 iCloud 外面，所以只有命令行构建会撞上。）
+
+---
+
+## 命令行装机（不用开 Xcode）
+
+代码改一行就要点一次 ⌘R 很烦。这两条命令能全干完：
+
+```bash
+# 看设备 UDID
+xcrun devicectl list devices
+
+# 装
+xcrun devicectl device install app --device <UDID> /tmp/Build/Debug-iphoneos/YourApp.app
+```
+
+---
+
+## 最后一条，也是最该记住的一条
+
+**做 app 给别人用的时候，那个人手里没有 Xcode。**
+
+我们有过一次：通话里"听不到你说话"，代码里**三处 `print` 写得明明白白** ——
+全打给了一个当时根本不存在的控制台。
+使用者那一侧看到的只有一条不动的波形线，和一个不说话的 app。
+
+`print` 只在你插着线的时候存在。
+
+> **规矩：诊断信息要有第二个出口，而且出口得在使用者那一侧。**
+> 后来的做法是：状态写进一个可观察的盒子，界面上留一行
+> **正常时一个字都不显示**的提示；三秒收不到音频自己重启，
+> 七秒还没有就直接在屏幕上说「我听不到你」。
+
+这条不只对做给别人用的 app 成立。**你自己三个月后也是"别人"。**
