@@ -64,7 +64,7 @@ codesign -d --entitlements - YourApp.app            # 看权限真正有什么
 
 | | 讲什么 | 代码 | 要付费账号 |
 |---|---|:---:|:---:|
-| [00-getting-started](00-getting-started/) | **从零把一个 app 装到自己手机上**：99 刀到底要不要花、签名报错为什么全在说谎 | — | 否 |
+| [00-getting-started](00-getting-started/) | **从零把一个 app 装到自己手机上**：99 刀要不要花、真要花时怎么申请、签名报错为什么全在说谎 | — | 否 |
 | [01-live-activity](01-live-activity/) | **把你自己的角色放上灵动岛**：fork 下来换张图就是你的桌宠 | ✅ | 否 |
 | [02-calls](02-calls/) | **系统级来电界面**：CallKit + VoIP 推送 + 音频那条链 | — | 是 |
 | [03-permissions](03-permissions/) | **定位 / 天气 / 健康**：被拒绝的时候它们都不报错 | — | 部分 |
