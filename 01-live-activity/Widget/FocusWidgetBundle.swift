@@ -11,6 +11,7 @@ import WidgetKit
 struct FocusWidgetBundle: WidgetBundle {
     var body: some Widget {
         FocusTodayWidget()      // 桌面上那块
-        FocusLiveActivity()     // 锁屏卡片 + 灵动岛
+        FocusLiveActivity()     // 锁屏卡片 + 灵动岛（倒计时：系统自己画）
+        ReplyLiveActivity()     // 等一个回复（状态类：每一帧都是你推的）
     }
 }
