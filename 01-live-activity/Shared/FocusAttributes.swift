@@ -65,6 +65,16 @@ enum FocusShared {
         store?.integer(forKey: todayKey()) ?? 0
     }
 
+    /// 锁屏小组件的 kind。`reloadTimelines(ofKind:)` 要用它，
+    /// 必须跟 `StaticConfiguration(kind:)` 里写的一致。
+    static let petLockWidgetKind = "PetLockWidget"
+
+    /// 桌宠现在那句话。**app 和 widget 通过 App Group 共用这一个值。**
+    static var petMood: String {
+        get { store?.string(forKey: "pet.mood") ?? "在你旁边" }
+        set { store?.set(newValue, forKey: "pet.mood") }
+    }
+
     static func addMinutes(_ n: Int) {
         guard let store else { return }
         store.set(todayMinutes + n, forKey: todayKey())

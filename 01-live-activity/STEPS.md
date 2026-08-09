@@ -739,3 +739,72 @@ let since: Date        // ✅ 交给 Text(_:style:.relative)，系统自己画
 
 ⚠️ 结束之后记得**别让它继续走** —— 换成定格的图标。
 一个已经结束的任务还在那儿计时，比不显示更让人困惑。
+
+---
+
+## 锁屏小组件：桌宠真正该住的地方
+
+灵动岛适合"有事发生的时候说一声"。但你想要的多半是**它一直在** ——
+那件事灵动岛做不好（坑 29：系统会结束它、用户会划掉它、重启就没）。
+
+**锁屏小组件是常驻的**：加一次就在那儿，不会被系统结束、不用续、重启也还在。
+`PetLockWidget.swift` 就是这个。
+
+**两个一起用**才是完整的效果：角色住在锁屏上，有事的时候灵动岛再说一声。
+
+### 36. 🔴 锁屏那三种 family 要单独声明，不声明就"找不到"
+
+桌面小组件和锁屏小组件是**两套 family**：
+
+```swift
+.supportedFamilies([.accessoryCircular,     // 小圆圈
+                    .accessoryRectangular,  // 一小条（图 + 两行字）
+                    .accessoryInline])      // 时间上面那一行
+```
+
+不写这一行的话，长按锁屏 → 自定义 → 加小组件时，**列表里根本没有你的 app**。
+不报错、不警告 —— 又一个"什么都没发生"。
+
+### 37. 🔴🔴 锁屏小组件是**单色**的，你的彩色角色会变成灰白剪影
+
+这条最容易被打脸：你放上去一张精心画的彩色图，锁屏上显示出来是**一团半透明的白**。
+
+**这不是 bug，是锁屏的设计** —— 系统走 vibrant 渲染，把所有内容压成单色，
+好让它在任何壁纸上都能看清。
+
+两条路，**先选一条再画图**：
+
+1. **接受它** → 把角色画成**剪影友好**的：轮廓清楚、别靠颜色区分部位、
+   别用细线条。（你看到的大部分锁屏桌宠是灰的，就是这个原因。）
+2. **iOS 18+ 可以要求保留原色**：
+
+```swift
+Image(uiImage: img).resizable()
+    .widgetAccentedRenderingMode(.fullColor)   // ← 只能挂在 Image 上
+    .scaledToFit()
+```
+
+⚠️ **这个修饰符只存在于 `Image`**。一旦先接了 `.scaledToFit()`（返回 `some View`）
+就调不到了，报错是 `value of type 'some View' has no member` ——
+看着像"系统版本不支持"，其实是**接的位置不对**。
+
+### 38. `accessoryInline` 只能是一行文字 + 一个 SF Symbol
+
+时间上面那一行（inline）限制最死：**放自定义图片、改颜色、加布局，全都无效**。
+不报错，就是不生效。
+
+能用的只有 `Label("文字", systemImage: "…")` 这种形状。
+所以角色的"样子"只能靠圆形和矩形那两种。
+
+### 39. 小组件不会自己知道 App Group 里的值变了
+
+跟坑 3 同一条，这里再撞一次：app 里换了桌宠那句话，
+**锁屏上还是旧的**，直到系统下次自己来问。
+
+```swift
+FocusShared.petMood = line
+WidgetCenter.shared.reloadTimelines(ofKind: FocusShared.petLockWidgetKind)
+```
+
+`kind` 必须跟 `StaticConfiguration(kind:)` 里写的**一字不差**，写错了不报错、
+只是永远不刷新。

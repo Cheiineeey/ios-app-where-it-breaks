@@ -11,7 +11,8 @@ import WidgetKit
 struct FocusWidgetBundle: WidgetBundle {
     var body: some Widget {
         FocusTodayWidget()      // 桌面上那块
-        PetLiveActivity()       // 桌宠：一直待着（主角）
+        PetLockWidget()         // ★ 桌宠住在锁屏上（常驻，不会被系统结束）
+        PetLiveActivity()       // 桌宠上灵动岛（有事发生时说一声）
         FocusLiveActivity()     // 锁屏卡片 + 灵动岛（倒计时：系统自己画）
         ReplyLiveActivity()     // 等一个回复（状态类：每一帧都是你推的）
     }

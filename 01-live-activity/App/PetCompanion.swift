@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import WidgetKit
 
 /// 让角色待在灵动岛上，并且**尽量让它一直待着**。
 @MainActor
@@ -62,6 +63,10 @@ final class PetCompanion: ObservableObject {
     /// 换一句它现在的状态。**这是它唯一"活着"的证据。**
     func say(_ line: String) async {
         mood = line
+        // 🔴 锁屏小组件读的是 App Group 里的值，而且**它不会自己发现值变了** ——
+        // 写完必须叫一次 reload，否则锁屏上那句话一直是旧的（同坑 3）。
+        FocusShared.petMood = line
+        WidgetCenter.shared.reloadTimelines(ofKind: FocusShared.petLockWidgetKind)
         guard let activity else { return }
         await activity.update(.init(
             state: .init(mood: line, since: activity.content.state.since),
