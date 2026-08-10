@@ -121,7 +121,7 @@ Xcode 26.6 / iOS 26 上写的和验的。**免费 Apple ID 能走到哪一步，
 | 让 iPhone 收到系统推送 | [**ios-web-push**](https://github.com/Cheiineeey/ios-web-push) —— PWA + VAPID + Service Worker，**不用 APNs 证书、不用上架** | [04-push](04-push/)：APNs 原生推送（要付费账号，但能做 VoIP 来电） |
 | 读心率 / 睡眠，让 AI 感知你的状态 | [**always-here**](https://github.com/Cheiineeey/always-here) —— Apple Watch + 快捷指令，**不用写 app** | [03-permissions](03-permissions/)：原生 HealthKit（要付费账号，能后台自动传） |
 | 让 AI 给你打电话 | [**callhome**](https://github.com/Cheiineeey/callhome) —— 自建语音通话栈，转写 / TTS / 留言，**声音不出你的服务器** | [02-calls](02-calls/)：CallKit 系统级来电界面（锁屏全屏、进通话记录） |
-| 让 AI 看一眼你的屏幕 | **没有。** 网页拿不到别的 app 的画面，这条只有原生一条路 | [05-screen-share](05-screen-share/)：ReplayKit 广播扩展 |
+| 让 AI 看一眼你的屏幕 | **有，但不是我们做的**：快捷指令的「截屏」动作能拍下当前整块屏幕，配一个能被服务器点火的「收到邮件」自动化，**不用写一行 app 代码**。⚠️ 我们没验过，来源 [ai-screen-peek](https://caelumbunny-bot.github.io/ai-screen-peek/) | [05-screen-share](05-screen-share/)：ReplayKit 广播扩展（实时画面、ta 亲手开、系统红点一直亮着） |
 
 **两条路不是替代关系，是叠加的**：先用免费那条把事做成，
 等你确实需要"锁屏全屏来电"「灵动岛上一直待着」这种只有原生能给的东西，再来看这边。
