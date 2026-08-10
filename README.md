@@ -74,7 +74,7 @@ codesign -d --entitlements - YourApp.app            # 看权限真正有什么
 | [02-calls](02-calls/) | **系统级来电界面**：CallKit + VoIP 推送 + 音频那条链 | — | 是 |
 | [03-permissions](03-permissions/) | **定位 / 天气 / 健康**：被拒绝的时候它们都不报错 | — | 部分 |
 | [04-push](04-push/) | **推送**：APNs、那把只能下载一次的 `.p8`、沙盒和生产两台服务器 | — | 是 |
-| [05-screen-share](05-screen-share/) | **让它看一眼你的屏幕**：ReplayKit 广播扩展、50MB 里塞一帧、"没有偷看的路"这件事，以及**拿到那张图之后还差的三块** | — | ❓ |
+| [05-screen-share](05-screen-share/) | **让它看一眼你的屏幕**：ReplayKit 广播扩展、50MB 里塞一帧、"能不能背着 ta 看"这件事（原来那句断言已更正），以及**拿到那张图之后还差的三块** | — | ❓ |
 
 （写完一篇放一篇，不预告。「代码」那一列是加分项，不是门槛。）
 
