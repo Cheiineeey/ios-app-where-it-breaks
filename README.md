@@ -148,4 +148,8 @@ Xcode 26.6 / iOS 26 上写的和验的。**免费 Apple ID 能走到哪一步，
 
 ## License
 
-[MIT](LICENSE)
+- 示例代码与工程文件：[PolyForm Noncommercial 1.0.0](LICENSE)。
+- README、STEPS 与教程：[CC BY-NC 4.0](LICENSE-CONTENT)。
+- 商业使用须另行取得书面授权，请联系 [Cheiineeey](https://github.com/Cheiineeey)。
+
+适用范围与旧版本说明见 [LICENSING.md](LICENSING.md)。
