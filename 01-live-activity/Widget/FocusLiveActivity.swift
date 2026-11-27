@@ -128,9 +128,9 @@ struct FocusLiveActivity: Widget {
     /// `TimelineView`、`repeatForever`、`Timer` 一个都不会跑，
     /// 你的代码根本不在那个进程里。
     ///
-    /// 长答案在 STEPS.md 的「让角色动起来」那一节：
-    /// 系统唯一会持续刷新的东西是**计时文本**，所以把动画帧做成字体字形，
-    /// 让系统一边报时一边替你换帧。上限 1 fps、而且只能单色。
+    /// 长答案在 06-animated-character：系统会持续刷新**计时文本**，
+    /// 所以把彩色帧做成 OpenType SVG 字形，再叠多层计时文本，
+    /// 已经在真机做到灵动岛 4 fps / 桌面 8 fps。
     @ViewBuilder
     private func icon(_ size: CGFloat) -> some View {
         if let img = UIImage(named: "IslandIcon") {

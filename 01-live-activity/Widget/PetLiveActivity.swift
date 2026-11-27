@@ -79,8 +79,8 @@ struct PetLiveActivity: Widget {
     /// ### 想让它动起来？
     ///
     /// Live Activity 里你**没法自己播动画** —— 代码不在那儿跑。
-    /// 唯一的缝是"把动画帧做成字体字形，让系统一边报时一边换帧"，
-    /// 上限 1 fps、只能单色。方法和四堵墙见 STEPS.md「让角色动起来」。
+    /// 一条已经真机跑通的缝是把彩色帧做成 OpenType SVG 字形，
+    /// 再叠系统计时文本做到灵动岛 4 fps / 桌面 8 fps；完整方法见 06-animated-character。
     @ViewBuilder
     private func pet(_ size: CGFloat) -> some View {
         if let img = UIImage(named: "Pet") {
