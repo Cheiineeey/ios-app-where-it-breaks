@@ -52,7 +52,7 @@ app 启动
 
 ---
 
-## 九堵墙
+## 十二堵墙
 
 ### 1. SwiftUI 里拿 device token 只有一个入口
 
@@ -65,6 +65,8 @@ SwiftUI 没有 `AppDelegate`，但 device token 只从 `AppDelegate` 的回调�
 
 **别只在"第一次授权时"上报。** 每次启动都报一次，服务端按 token 做主键 upsert。
 省下来的那点流量，换来的是"有时候收不到推送"。
+Apple 的当前文档也是这个口径：
+[每次 app 启动都重新向 APNs 注册并取得 token](https://developer.apple.com/documentation/usernotifications/registering-your-app-with-apns)。
 
 ### 3. 🔴🔴 沙盒和生产是**两台不同的服务器**
 
@@ -94,6 +96,9 @@ APNs 的错误响应体里有一个 `reason` 字段，**那才是判断依据**�
 `400` 底下塞了一大堆完全不同的原因：topic 写错、payload 太大、
 请求头不对、路径不对……**这些跟 token 有没有失效毫无关系**，
 一律删 token 只会把好端端的设备删掉。
+
+完整状态码与 `reason` 表见 Apple 的
+[APNs 响应文档](https://developer.apple.com/documentation/usernotifications/handling-notification-responses-from-apns)。
 
 | reason | 什么意思 | 该怎么办 |
 |---|---|---|
@@ -142,6 +147,76 @@ Web Push 那一路因为订阅失效抛了异常 —— **后面的 APNs 就整�
 结果就是明明人在，还是给 ta 推了。
 
 **做法**：活跃判定收敛成一个函数，只有它能读那个时间戳。
+
+还有一个更笨、也更常见的版本：客户端每 25 秒报一次 presence，
+服务端却在 20 秒没收到时就判离线。两次心跳之间**必然**有 5 秒窗口会误推。
+心跳间隔必须明显短于离线阈值；我们最后用 15 秒心跳、45 秒阈值，留三倍余量。
+
+### 10. 🔴🔴 APNs 返回 200，只代表 Apple 接受了请求
+
+**它不代表**：手机展示了通知、app 被唤醒、业务代码执行了、数据已经落库。
+Apple 把 `200` 定义为这次 APNs 请求成功；后续投递本身仍是
+[尽力而为](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)。
+
+我们第一条普通推送就是这样：服务器拿到 200 和 `apns-id`，手机却什么都没显示。
+当时通知权限弹窗刚出现，用户还没点允许；请求在服务端完全成功，设备端直接不展示。
+
+所以推送链路要拆开留证：
+
+```text
+服务器准备发送
+  → APNs 接受（status + reason + apns-id）
+  → 设备收到
+  → app handler 开始
+  → 业务动作完成 / 落库
+```
+
+前两层能从服务端得到；如果后面两层对你很重要，就让 app 用同一个业务 ID 回报
+`received` / `handled`。**不要拿一个 200 替四层宣布成功。**
+
+### 11. 🔴 通知权限会变，token 表里也要记授权状态
+
+用户可以在第一次弹窗拒绝，也可以几天后去系统设置关闭通知。
+device token 还在、APNs 仍可能接受请求，但用户看不到横幅。
+
+每次启动或回前台时读取：
+
+```swift
+UNUserNotificationCenter.current().getNotificationSettings { settings in
+    print(settings.authorizationStatus)
+}
+```
+
+把 `authorizationStatus` 和 token 一起上报。上报去重不能只看 token：
+同一个 token 从 `.authorized` 变成 `.denied`，也是一次必须写进服务器的新状态。
+
+这样“Apple 接受但用户没看到”时，服务端至少能区分：
+
+- 权限已关；
+- app 在前台但 `willPresent` 没返回 banner；
+- 请求是静默推送，本来就没有界面；
+- 权限正常，问题在设备接收或业务 handler。
+
+### 12. 🔴 静默推送是尽力而为，不是远程执行按钮
+
+静默推送的正确形状：
+
+```text
+apns-push-type: background
+apns-priority: 5
+payload: {"aps":{"content-available":1}}
+```
+
+不要带 `alert`、`sound`、`badge`。普通通知的 `priority: 10` 也不能照搬到 background。
+
+即使 APNs 返回 200，iOS 仍然可以因为后台预算、电量、使用习惯而不唤醒 app；
+用户手动强制退出 app 后，更不能指望静默推送把它拉回来。
+这不是经验猜测：Apple 明确写着后台通知优先级低、不保证送达，
+[app 被强制退出后也不会靠它重新启动](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app)。
+
+我们用它补 HealthKit 上传时，真机发了 4 次，只观察到 1 次 app 在后台自己上传。
+所以它适合“有机会就刷新”，不适合“服务器现在按一下，手机必须执行”。
+那次完整证据和 HealthKit 锁屏边界写在 [03 · 权限与健康](../03-permissions/README.md#15--静默推送能补一拍但不是可靠的健康同步通道)。
 
 ---
 

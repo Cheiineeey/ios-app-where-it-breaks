@@ -4,7 +4,7 @@
 
 **这一篇没有配套代码** —— 一个能跑的 demo 需要服务器、APNs key、真机、
 以及一个真的会响的东西。重写一份干净的成本远大于这些雷本身的价值。
-下面是链路和**十一堵墙**，都是真机上撞出来的。
+下面是链路和**十二堵墙**，都是真机上撞出来的。
 
 > ⚠️ 需要**付费开发者账号**（99 美元/年）。VoIP 推送走 APNs。
 >
@@ -47,7 +47,7 @@
 
 ---
 
-## 十一堵墙
+## 十二堵墙
 
 ### 1. 🔴 VoIP token 永远拿不到，而且没有任何报错
 
@@ -179,6 +179,63 @@ CallKit 的 `CXEndCallAction` 回调随后才到 —— 回调里用那个状态
 
 > **教训：给系统级容器刷不透明色，等于给"内容没画出来"的每一帧配了一块幕布。**
 > 平时看不见，一出问题就是满屏。
+
+### 12. 🔴🔴 `mode: .voiceChat` 不等于回声消除真的开了
+
+**症状**：扬声器正在播放对方的 TTS，麦克风又把那段声音原样录回来。
+转写结果前半截是对方刚说过的话，后半截才是用户真正说的内容。
+它看起来像消息复读，其实是**声学回声污染了输入**。
+
+我们一开始已经写了：
+
+```swift
+try session.setCategory(.playAndRecord, mode: .voiceChat)
+```
+
+看起来应该有 AEC（Acoustic Echo Cancellation）了，实际没有。
+这只是 audio session 的模式；如果你用 `AVAudioEngine` 自己收音，
+还要给 `inputNode` 明确打开 voice processing：
+
+Apple 也把它单独做成了一个会抛错的开关：
+[`setVoiceProcessingEnabled(_:)`](https://developer.apple.com/documentation/avfaudio/avaudioionode/setvoiceprocessingenabled(_:))。
+
+```swift
+let input = engine.inputNode
+
+do {
+    try input.setVoiceProcessingEnabled(true)
+    print("voice processing:", input.isVoiceProcessingEnabled)
+} catch {
+    print("voice processing failed:", error)
+}
+
+// 必须在打开 voice processing 之后再取格式。
+let format = input.outputFormat(forBus: 0)
+```
+
+两个顺序不能反：
+
+1. **先** `setVoiceProcessingEnabled(true)`；
+2. **再** `outputFormat(forBus:)` 和安装 tap。
+
+打开 voice processing 会改变输入格式。先拿旧格式再开，后面的 tap 仍可能用着错误格式。
+
+也不要写成 `try?`。某些蓝牙或特殊音频路由可能失败；把错误吞掉之后，
+界面照常通话、录音照常跑，你只会再次得到一份混着回放声的转写。
+
+#### 怎么算真的验过
+
+不能只看配置代码，也不能只看 `isVoiceProcessingEnabled == true`。要两份证据同时成立：
+
+1. 设备上报**实际输出路由**和 `isVoiceProcessingEnabled`；
+2. 在扬声器播放一段清楚可辨的 TTS，再检查随后落库的用户转写，确认没有混入那段回放。
+
+我们在 2026-10-14 用 Speaker 路由通过了这两项：系统报告 voice processing 已开，
+同一通电话里的用户转写也没有收回扬声器正在播放的内容。
+**蓝牙等其他路由没有因此自动通过**，每种路由都要重新看这两份证据。
+
+顺带一个反直觉结果：AEC 开好以后，用户反而更容易在 TTS 播放时插话。
+它削掉的是扬声器回放，不是用户自己的声音；比“播放时把录音阈值抬高”更不容易误伤插话。
 
 ---
 
