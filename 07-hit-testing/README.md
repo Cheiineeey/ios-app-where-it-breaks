@@ -19,6 +19,7 @@ SwiftUI 同时维护两棵很容易被混在一起的东西：**你看见的渲�
 | 父手势抢子 Button；整行单 Button 的替代写法 | ✅ **模拟器真实点击并核对持久化结果** |
 | 实时玻璃的 context menu 卡顿、preview 宽度丢失 | ✅ **真机现象复现，替代 preview 验过** |
 | 位置差分、global frame、window 触摸旁听 | ✅ **用于锁定上述根因** |
+| 附：UITableView 里 SwiftUI 格子吃安全区、行高忽高忽矮 | ✅ **真机复现并修复**（逐行打点锁定） |
 | `System Events click at` | ❌ **不作为证据**；它会受 AX 树和窗口焦点影响 |
 
 这篇最重要的不是七个修法，是：**几个控件同时失灵时，先找它们共同的祖先和共同的位置，
@@ -268,6 +269,53 @@ xcrun simctl spawn booted log stream \
 
 **没复现之前不要修。共同失灵先查共同祖先，位置相关先查覆盖层，整页歪了先查 transform。**
 这三句比给每个 Button 再套一层 `contentShape` 值钱。
+
+## 附：按得动，但行高在跳（UITableView + SwiftUI 格子）
+
+这一条不是命中区，是同一套取证法顺手抓到的排版问题，先放在这里。
+
+**症状**：聊天列表用 `UITableView` + `UIHostingConfiguration` 做格子。往上滑，
+行与行之间突然空出一大截，或者两条消息叠在一起；弹一下键盘、整表重排之后又好了。
+
+**原因**：行贴着屏幕上沿或下沿时，系统把刘海区和 Home 条的安全区算到了**这一格**头上，
+`cell.safeAreaInsets` 变成非零；`UIHostingConfiguration` 照着这个值给 SwiftUI 内容垫边，
+同一条消息在屏幕边上高、在中间矮。表按第一次量到的高度排，滑动时就对不上了。
+
+**修法**：安全区由表自己管，格子不要。
+
+```swift
+final class HostingCell: UITableViewCell {
+    // 停靠位由表管；格子拿到的安全区一律当 0
+    override var safeAreaInsets: UIEdgeInsets { .zero }
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        insetsLayoutMarginsFromSafeArea = false
+        contentView.insetsLayoutMarginsFromSafeArea = false
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+}
+
+// 表本身：
+tableView.contentInsetAdjustmentBehavior = .never
+
+// 格子里的 SwiftUI 内容：
+cell.contentConfiguration = UIHostingConfiguration {
+    MessageRow(message)
+        .ignoresSafeArea(.container)
+}
+```
+
+**怎么找到的**：每一行同时记两个数，格子实际高度和
+`systemLayoutSizeFitting` 量出来的应有高度，一次性 dump 出来。
+几百行里差值只出现两种：**34 和 62**，正好是 Home 条和刘海区的高度。
+
+> **差值恰好等于某个系统常数时，先想安全区。**
+> 这比盯着截图猜「是不是气泡算错了」快得多：我们按截图猜了四轮，打点之后一次就对上了。
+
+同一张 dump 后来还抓到另一种形状：内容异步撑开（图片、卡片先出空壳再加载）后，
+表不会自己重新量行高。那一条的修法还没在真机验完，验过再补。
 
 ## License
 
