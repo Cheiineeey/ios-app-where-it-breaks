@@ -75,7 +75,7 @@ codesign -d --entitlements - YourApp.app            # 看权限真正有什么
 | [03-permissions](03-permissions/) | **定位 / 天气 / 健康**：被拒绝的时候它们都不报错 | — | 部分 |
 | [04-push](04-push/) | **推送**：APNs、那把只能下载一次的 `.p8`、沙盒和生产两台服务器 | — | 是 |
 | [05-screen-share](05-screen-share/) | **让它看一眼你的屏幕**：ReplayKit 广播扩展、50MB 里塞一帧、"能不能背着 ta 看"这件事（原来那句断言已更正），以及**拿到那张图之后还差的三块** | — | ❓ |
-| [06-animated-character](06-animated-character/) | **让灵动岛上的角色真的动起来**：彩色 SVG 字体、4/8 fps 叠层和十一堵墙 | Swift + 工具（无独立工程） | 否 |
+| [06-animated-character](06-animated-character/) | **让灵动岛上的角色真的动起来**：彩色 SVG 字体、4/8 fps 叠层和十一堵墙 | Swift + 工具（已接进 01 工程） | 否 |
 | [07-hit-testing](07-hit-testing/) | **看得见，为什么按不动**：SwiftUI 命中区、手势互抢、zoom 下拉关闭和七堵墙 | — | 否 |
 
 （写完一篇放一篇，不预告。「代码」那一列是加分项，不是门槛。）
@@ -94,8 +94,8 @@ codesign -d --entitlements - YourApp.app            # 看权限真正有什么
 **目录表里「代码」那一列打 ✅ 的，才带 Xcode 工程。** 目前只有 `01-live-activity`：
 clone 下来能直接用 Xcode 打开，**模拟器上不用改任何标识符就能跑**。
 
-`06-animated-character` 带可拖进 01 工程的 Swift、字体和生成工具，**但没有另起一份 Xcode 工程**；
-照它的 `STEPS.md` 接到 01 的 widget target。
+`06-animated-character` 带 Swift、字体和生成工具，**没有另起一份 Xcode 工程** ——
+它的示例已经接进 01 了：打开 01 装到真机，灵动岛上那只就是会动的。
 
 其余目录（`00`、`02`、`03`、`04`、`05`、`07`）**只有文档** ——
 它们讲的是在真项目上撞的墙，不配套示例工程（理由见上面"两类东西"）。

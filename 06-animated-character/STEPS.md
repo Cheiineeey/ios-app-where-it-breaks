@@ -61,22 +61,31 @@ Info.plist 里写的也必须是实际文件名。生成器已经让文件名 = 
 
 ## 二、换掉 01 的静态角色
 
+> 01 工程**已经按下面这样接好了**（`Widget/Animation/`、`PetLiveActivity.swift`、`PetHomeWidget.swift`），
+> 这一节可以直接对着代码看；接到你自己的工程时照抄。
+
 ### 4. 灵动岛：4 fps + 静态保底
 
-在 `PetLiveActivity.swift` 里，保留原来的静态 `Image` 在下层，再叠动画：
+在 `PetLiveActivity.swift` 里：用户放了自己的 `Pet` 图就用图；没放、字体也在，才播动画；
+字体缺了退回原来的静态图标。
 
 ```swift
 @ViewBuilder
-private func animatedPet(_ size: CGFloat, action: String) -> some View {
-    ZStack {
-        pet(size) // 原来的静态保底
+private func animatedPet(_ size: CGFloat, mood: String) -> some View {
+    let action = petAction(for: mood)   // 心情 → idle / happy / sleep
+    if UIImage(named: "Pet") == nil,
+       FrameFonts.ready("Frame4\(action.capitalized)0-Regular") {
         FrameAnimation(
             family: "Frame", action: action, fps: 4, size: size,
             exclusive: false, loose: false, bg: .black
         )
+    } else {
+        pet(size) // 原来的静态图 / 爪印
     }
 }
 ```
+
+别把静态图垫在动画下面：帧四周是透明的，垫底的图会从缝里透出来。
 
 紧凑态和展开态都引用**同一套 4 fps 字体**。不要给两种形态各准备一套 8 fps；
 ActivityKit 会把多个区域一起归档和渲染，屏幕上当时只露一块不等于其余块没有成本。

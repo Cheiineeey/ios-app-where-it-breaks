@@ -19,14 +19,14 @@
 | 项目 | 状态 |
 |---|---|
 | OpenType `SVG ` 彩色字形 + 秒数连字 | ✅ **2026-11-09，在我们自己的 app 真机跑通** |
-| 灵动岛 4 fps、桌面小组件 8 fps | ✅ **做法在我们自用 app 的真机上跑通**；本章 `Swift/` 是从那份整理、改名出来的，这份本身还没装过机（见下面第一个 ⚠️） |
+| 灵动岛 4 fps、桌面小组件 8 fps | ✅ **2026-11-29 用本章的示例帧和 `Swift/` 在 iPhone 真机跑通**（接在 01 工程里） |
 | `STEPS.md` 的十一堵墙 | ✅ **来自自用 app 的真机现象与实际约束**；只有下面的 `overlap` 例外 |
 | 本章示例帧、1/4/8 fps 字体生成、离线结构检查 | ✅ **本仓库命令跑通** |
 | `Swift/` 五个文件 | ✅ **iPhoneOS application-extension typecheck 通过** |
-| 把这套示例帧照 `STEPS.md` 拖进 01 工程 | ⚠️ **还没有装到真机走完这条干净路径** |
+| 01 工程默认接好这套示例 | ✅ **灵动岛 idle / happy / sleep、桌面 idle 真机看过在动**；⚠️ 桌面上 happy / sleep 还没看过 |
 | `exclusive` 的 `overlap = 1/30` 秒 | ⚠️ **还没有真机验证**；它是针对偶发空帧的待验缓冲 |
 
-上面两个 ⚠️ 不会因为“能编译”就改成“跑通了”。
+上面的 ⚠️ 不会因为“能编译”就改成“跑通了”。
 
 ## 五分钟路径
 
@@ -44,8 +44,11 @@ python3 -m venv .venv
 .venv/bin/python -I tools/check_fonts.py
 ```
 
-然后把 `Swift/`、`fonts/` 和 `third_party/WidgetAnimation/Blink-Regular.otf` 拖进
-01 的 **widget target**。本章不另做一个 Xcode 工程；完整的 Xcode 接线写在 [STEPS.md](STEPS.md)。
+**只想先看它动：**不用跑上面这些。01 工程已经接好了这套示例（`01-live-activity/Widget/Animation/`），
+打开 01、装到真机，点「让它待在灵动岛上」就能看到。
+
+换成你自己的帧：生成字体后替换 `01-live-activity/Widget/Animation/` 里的 ttf；
+动作名变了就同步改 `PetAction.swift`。完整的 Xcode 接线写在 [STEPS.md](STEPS.md)。
 
 ## 换成你自己的角色
 

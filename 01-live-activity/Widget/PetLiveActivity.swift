@@ -28,22 +28,34 @@ struct PetLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    pet(38)
+                    animatedPet(44, mood: context.state.mood)
+                        .frame(maxHeight: .infinity)
+                        .padding(.leading, 6)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(context.attributes.name)
+                            .font(.caption2).foregroundStyle(.secondary)
+                        Text(context.state.mood)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
+                    // 🔴 相对时间会把能占的宽度全占掉 —— 不给它定宽，
+                    // 它会飘到中间，把左边的字挤到圆角外面去。
                     Text(context.state.since, style: .relative)
-                        .font(.caption2).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-                DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(context.attributes.name).font(.caption).bold()
-                        Text(context.state.mood).font(.callout).lineLimit(2)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.caption2).monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(width: 60, alignment: .trailing)
+                        .frame(maxHeight: .infinity)
+                        .padding(.trailing, 6)
                 }
             } compactLeading: {
-                pet(18)
+                animatedPet(18, mood: context.state.mood)
             } compactTrailing: {
                 // 🔴 **紧凑态别放心情那句话** —— 放不下，会被砍成半句。
                 // 桌宠在紧凑态只需要证明一件事：**它还在。**
@@ -52,7 +64,7 @@ struct PetLiveActivity: Widget {
                     .font(.system(size: 10))
                     .foregroundStyle(.pink.opacity(0.9))
             } minimal: {
-                pet(18)
+                animatedPet(18, mood: context.state.mood)
             }
             .keylineTint(.pink)
         }
@@ -76,11 +88,30 @@ struct PetLiveActivity: Widget {
     /// 你那只像素小动物会被系统平滑成模糊的一坨。
     /// （画风不是像素的话，去掉这两行更好看。）
     ///
-    /// ### 想让它动起来？
+    /// ### 它为什么会动
     ///
-    /// Live Activity 里你**没法自己播动画** —— 代码不在那儿跑。
-    /// 一条已经真机跑通的缝是把彩色帧做成 OpenType SVG 字形，
-    /// 再叠系统计时文本做到灵动岛 4 fps / 桌面 8 fps；完整方法见 06-animated-character。
+    /// 没放 `Pet` 图的时候，灵动岛上是 `Animation/` 里那只会动的示例小果冻（4 fps），
+    /// 动作跟着心情换（见 `PetAction.swift`）。
+    /// Live Activity 里你**没法自己播动画** —— 代码不在那儿跑；
+    /// 它是把彩色帧做成 OpenType SVG 字形、再叠系统计时文本换帧。
+    /// 换成你自己的动画角色：照 06-animated-character 生成字体，替换 `Animation/` 里的 ttf。
+    /// 灵动岛上的角色：放了 `Pet` 图就用你的；没放就是会动的示例，字体缺了退回爪印。
+    /// 紧凑态和展开态共用**同一套 4 fps** —— 两处各挂一套 8 fps，
+    /// widget 进程会被系统按内存上限杀掉（06 STEPS 第 1 堵墙）。
+    @ViewBuilder
+    private func animatedPet(_ size: CGFloat, mood: String) -> some View {
+        let action = petAction(for: mood)
+        if UIImage(named: "Pet") == nil,
+           FrameFonts.ready("Frame4\(action.capitalized)0-Regular") {
+            FrameAnimation(
+                family: "Frame", action: action, fps: 4, size: size,
+                exclusive: false, loose: false, bg: .black
+            )
+        } else {
+            pet(size)
+        }
+    }
+
     @ViewBuilder
     private func pet(_ size: CGFloat) -> some View {
         if let img = UIImage(named: "Pet") {

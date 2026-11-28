@@ -55,7 +55,7 @@ struct PetHomeView: View {
         switch family {
         case .systemMedium:
             HStack(spacing: 16) {
-                pet(96)
+                animatedPet(96, mood: entry.mood)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(entry.mood)
                         .font(.title2.bold())
@@ -77,7 +77,7 @@ struct PetHomeView: View {
 
         default:
             VStack(spacing: 8) {
-                pet(72)
+                animatedPet(72, mood: entry.mood)
                 Text(entry.mood)
                     .font(.footnote.bold())
                     .lineLimit(2)
@@ -97,6 +97,23 @@ struct PetHomeView: View {
     private var background: some View {
         LinearGradient(colors: [.black.opacity(0.85), .indigo.opacity(0.55)],
                        startPoint: .top, endPoint: .bottom)
+    }
+
+    /// 桌面上的角色：放了 `Pet` 图就用你的；没放就是会动的示例（8 fps）。
+    /// 桌面背景是渐变，帧四周透明会透出下层 → 用 exclusive，任何时刻只露一层；
+    /// `loose` 给真机上字形的偏移留边（见 06 STEPS）。
+    @ViewBuilder
+    private func animatedPet(_ size: CGFloat, mood: String) -> some View {
+        let action = petAction(for: mood)
+        if UIImage(named: "Pet") == nil,
+           FrameFonts.ready("Frame8\(action.capitalized)0-Regular") {
+            FrameAnimation(
+                family: "Frame", action: action, fps: 8, size: size,
+                exclusive: true, loose: true
+            )
+        } else {
+            pet(size)
+        }
     }
 
     /// 你的角色。往 **widget target** 的 Assets 里丢一张叫 `Pet` 的图。
