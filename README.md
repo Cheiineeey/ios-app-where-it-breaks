@@ -20,7 +20,8 @@
 | 写个 app 装到自己手机上 | ✅ |
 | 桌面小组件 | ✅ |
 | 灵动岛 / 实时活动 | ✅ |
-| 推送（苹果的 APNs）、VoIP 推送叫醒来电、读健康数据 | ❌ |
+| 推送（苹果的 APNs）、VoIP 推送叫醒来电 | ❌ |
+| 读健康数据（HealthKit） | ❌ 用 Xcode 直接签，我们实测被挡；❓ 有人说换第三方签名工具（iLoader / Sideloadly / AltStore 这类，同样是免费 Apple ID、七天）能开，我们没验过 |
 | app 醒着时弹系统来电界面（CallKit） | ❓ 按接口规矩应该可以，我们没在免费账号上验过 |
 | 服务器有新话就弹上锁屏、刷新灵动岛（不走 APNs） | ✅ 见柴和柴夫的 [island-without-push](https://github.com/Minkuuuuuuu/island-without-push)（⚠️ 我们没验过） |
 | App Groups（[01](01-live-activity/) 那个示例要用） | ❓ 见 [00](00-getting-started/) |

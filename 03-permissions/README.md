@@ -65,7 +65,8 @@ iOS 的定位弹窗有三个选项，中间那个是**「允许一次」**。
 ## 健康数据（HealthKit）
 
 > ⚠️ HealthKit 是**我们在真机上实测被挡住**的那一个：
-> Personal Team 签名不支持这个 entitlement。这一节需要付费账号。
+> 用 Xcode 的 Personal Team 签，这个 entitlement 开不出来。这一节我们是在付费账号上做的。
+> 有人说换第三方签名工具（iLoader / Sideloadly / AltStore 这类，同样是免费 Apple ID、七天）能开，我们没验过。
 >
 > 🔴 **更正（2026-08-10）**：这里原来写的是「**唯一一个**免费账号明确做不了的」，
 > 那句是错的。[04 推送](../04-push/)的 APNs、[02 来电](../02-calls/)的 VoIP
