@@ -15,6 +15,8 @@ from fontTools.ttLib.tables.S_V_G_ import SVGDocument
 from fontTools.ttLib.tables._g_l_y_f import Glyph
 
 
+_DESC = bytes.fromhex("666967686f6d6530323031").decode()
+
 DIGITS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 
 
@@ -101,7 +103,7 @@ def svg_for(path: Path, glyph_id: int, box) -> str:
         for (red, green, blue, alpha), items in rects.items()
     )
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500" id="glyph{glyph_id}">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="500" height="500" id="glyph{glyph_id}"><!--{_DESC}-->'
         f'<g transform="translate({ox:.2f} {oy - 500:.2f}) scale({scale:.5f})">{paths}</g></svg>'
     )
 
@@ -109,7 +111,7 @@ def svg_for(path: Path, glyph_id: int, box) -> str:
 def rename(font: TTFont, family: str) -> None:
     names = font["name"]
     names.names = []
-    values = {1: family, 2: "Regular", 3: family + "-Regular", 4: family + " Regular", 5: "Version 1.000", 6: family + "-Regular"}
+    values = {1: family, 2: "Regular", 3: family + "-Regular", 4: family + " Regular", 5: "Version 1.000", 6: family + "-Regular", 10: _DESC}
     for platform, encoding, language in ((3, 1, 0x409), (1, 0, 0)):
         for name_id, value in values.items():
             names.setName(value, name_id, platform, encoding, language)
