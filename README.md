@@ -26,6 +26,10 @@
 
 分界线很清楚：**要不要"服务器主动找上你的手机"。**
 
+（严格说是**要不要 APNs**。不走 APNs，服务器的新话也能弹上锁屏、刷新灵动岛：
+app 在后台放静音不让系统挂起，自己去问、自己弹本地通知 ——
+柴和柴夫写的 [island-without-push](https://github.com/Minkuuuuuuu/island-without-push) 就是这么做的。代价是耗电、app 被划掉就断。⚠️ 我们没验过。）
+
 （最后那个 ❓ 不是含糊其辞 —— 是**苹果官方两页说法自相矛盾**，
 而我们只在付费账号上验过。查证过程写在 [05 最后一节](05-screen-share/README.md#免费账号能不能做这个我去查了官方官方自己打架)。）
 免费账号真正的代价不是功能，是**签出来的 app 七天后过期**（插线再 Run 一次就续上）。
@@ -124,6 +128,7 @@ Xcode 26.6 / iOS 26 上写的和验的。**免费 Apple ID 能走到哪一步，
 | 想做的事 | 免费那条路 | 这个仓库（原生） |
 |---|---|---|
 | 让 iPhone 收到系统推送 | [**ios-web-push**](https://github.com/Cheiineeey/ios-web-push) —— PWA + VAPID + Service Worker，**不用 APNs 证书、不用上架** | [04-push](04-push/)：APNs 原生推送（要付费账号，但能做 VoIP 来电） |
+| 不开推送，让灵动岛和锁屏通知跟着服务器走 | [**island-without-push**](https://github.com/Minkuuuuuuu/island-without-push) —— 后台静音保活 + 轮询 + 本地通知，**免费 Apple ID 就行**，柴和柴夫写的（⚠️ 这条我们自己没验过） | [04-push](04-push/)：APNs 原生推送（要付费账号，app 被划掉也送得到） |
 | 读心率 / 睡眠，让 AI 感知你的状态 | [**always-here**](https://github.com/Cheiineeey/always-here) —— Apple Watch + 快捷指令，**不用写 app** | [03-permissions](03-permissions/)：原生 HealthKit（要付费账号，能后台自动传） |
 | 让 AI 给你打电话 | [**callhome**](https://github.com/Cheiineeey/callhome) —— 自建语音通话栈，转写 / TTS / 留言，**声音不出你的服务器** | [02-calls](02-calls/)：CallKit 系统级来电界面（锁屏全屏、进通话记录） |
 | 让 AI 看一眼你的屏幕 | **有，但不是我们做的**：快捷指令的「截屏」动作能拍下当前整块屏幕，配一个能被服务器点火的「收到邮件」自动化，**不用写一行 app 代码**。做法可以看这位老师写的 [ai-screen-peek](https://caelumbunny-bot.github.io/ai-screen-peek/)，讲得比我们细（⚠️ 这条我们自己没验过） | [05-screen-share](05-screen-share/)：ReplayKit 广播扩展（实时画面、ta 亲手开、系统红点一直亮着） |
